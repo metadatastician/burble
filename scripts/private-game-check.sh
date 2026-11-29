@@ -29,7 +29,7 @@ cd "$root/server"
 # A restored crc dependency may cache a previous runner's absolute OTP path.
 # Its makefile honours the explicitly selected toolchain's ERTS_INCLUDE_DIR.
 export ERTS_INCLUDE_DIR
-ERTS_INCLUDE_DIR=$(erl -noshell -eval 'io:format("~s/erts-~s/include", [code:root_dir(), erlang:system_info(version)]), halt().')
+ERTS_INCLUDE_DIR=$(elixir -e 'IO.write(Path.join([to_string(:code.root_dir()), "erts-#{:erlang.system_info(:version)}", "include"]))')
 test -r "$ERTS_INCLUDE_DIR/erl_nif.h"
 mix compile
 mix burble.private_game "$dir/invites" fixture idaptik "infiltrator=$dir/infiltrator.pem" "hacker=$dir/hacker.pem" >"$dir/host.log" 2>&1 &
