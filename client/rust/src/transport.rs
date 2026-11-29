@@ -14,7 +14,7 @@ pub trait TextTransport: Send {
 
 /// Tokio/Tungstenite WebSocket transport supplied with this crate.
 pub struct WebSocketTransport {
-    socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    pub(crate) socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
 }
 
 impl WebSocketTransport {

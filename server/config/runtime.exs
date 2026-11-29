@@ -17,9 +17,9 @@ config :burble,
   turn_secret: System.get_env("TURN_SECRET")
 
 # SNIF configuration - path to WASM modules
-snif_path = 
+snif_path =
   System.get_env("BURBLE_SNIF_PATH") ||
-  Path.join([:code.priv_dir(:burble), "snif", "burble_fft.wasm"])
+    Path.join([:code.priv_dir(:burble), "snif", "burble_fft.wasm"])
 
 config :burble, :snif_path, snif_path
 
@@ -35,7 +35,61 @@ if secret = System.get_env("BURBLE_BOLT_SECRET") do
   config :burble, :bolt_secret, secret
 end
 
-if config_env() == :prod do
+private_game = System.get_env("BURBLE_PROFILE") == "private-game"
+
+if private_game do
+  if config_env() != :prod, do: raise("private-game requires MIX_ENV=prod")
+  host = System.fetch_env!("BURBLE_GAME_HOST")
+  port = String.to_integer(System.fetch_env!("BURBLE_GAME_PORT"))
+  {:ok, ip} = :inet.parse_strict_address(to_charlist(System.fetch_env!("BURBLE_GAME_BIND")))
+
+  private_ip =
+    case ip do
+      {127, _, _, _} -> true
+      {10, _, _, _} -> true
+      {172, n, _, _} when n in 16..31 -> true
+      {192, 168, _, _} -> true
+      {100, n, _, _} when n in 64..127 -> true
+      {0, 0, 0, 0, 0, 0, 0, 1} -> true
+      {n, _, _, _, _, _, _, _} when n in 0xFC00..0xFDFF -> true
+      _ -> false
+    end
+
+  unless private_ip and port in 1..65535,
+    do: raise("private-game requires a private interface or loopback and a valid port")
+
+  origin = URI.to_string(%URI{scheme: "https", host: host, port: port})
+
+  if URI.parse(origin).host != host or URI.parse(origin).path not in ["", nil],
+    do: raise("invalid BURBLE_GAME_HOST")
+
+  config :burble, :private_game, true
+  config :burble, :game_session_mode, :scoped
+
+  config :burble, BurbleWeb.PrivateGameEndpoint,
+    server: true,
+    adapter: Bandit.PhoenixAdapter,
+    pubsub_server: Burble.PubSub,
+    url: [scheme: "https", host: host, port: port],
+    check_origin: [origin],
+    secret_key_base: Base.encode64(:crypto.strong_rand_bytes(64)),
+    https: [
+      ip: ip,
+      port: port,
+      certfile: System.fetch_env!("BURBLE_GAME_CERT"),
+      keyfile: System.fetch_env!("BURBLE_GAME_KEY"),
+      thousand_island_options: [
+        transport_options: [
+          cacertfile: System.fetch_env!("BURBLE_GAME_CLIENT_CA"),
+          verify: :verify_peer,
+          fail_if_no_peer_cert: true,
+          versions: [:"tlsv1.3", :"tlsv1.2"]
+        ]
+      ]
+    ]
+end
+
+if config_env() == :prod and not private_game do
   verisimdb_url =
     System.get_env("VERISIMDB_URL") ||
       raise """
@@ -104,14 +158,12 @@ if config_env() == :prod do
   # Guardian JWT secret — use SECRET_KEY_BASE if GUARDIAN_SECRET not set.
   guardian_secret = System.get_env("GUARDIAN_SECRET") || secret_key_base
 
-  config :burble, Burble.Auth.Guardian,
-    secret_key: guardian_secret
+  config :burble, Burble.Auth.Guardian, secret_key: guardian_secret
 
   # Topology mode (override for production clusters).
   topology = System.get_env("BURBLE_TOPOLOGY") || "monarchic"
 
-  config :burble, Burble.Topology,
-    mode: String.to_existing_atom(topology)
+  config :burble, Burble.Topology, mode: String.to_existing_atom(topology)
 
   # Base URL for magic link emails and invite links.
   base_url = System.get_env("BURBLE_BASE_URL") || "https://#{host}"

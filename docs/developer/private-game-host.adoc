@@ -1,0 +1,51 @@
+= Private game hosting with two computers
+
+A trusted operator runs the Phoenix game endpoint, PubSub and the in-memory
+admission authority. Each player owns a different TLS private key. The operator
+receives their public certificates, chooses their roles and sends each player
+only their own invitation over a private channel. A copied invitation works
+only with the matching client certificate and private key.
+
+== Start the host
+
+Use a host certificate with a subject alternative name for the DNS name or IP
+address both computers use. Configure a trusted client CA and issue each seat
+a client-authentication certificate. Keep CA signing keys away from the service.
+The port binds to one numeric private or loopback interface. Set the host name
+separately so clients can verify the certificate, including on a private VPN.
+
+[source,sh]
+----
+cd server
+export MIX_ENV=prod BURBLE_PROFILE=private-game
+export BURBLE_GAME_HOST=game.example.internal BURBLE_GAME_PORT=4443
+export BURBLE_GAME_BIND=192.168.1.24
+export BURBLE_GAME_CERT=/run/game/server-chain.pem BURBLE_GAME_KEY=/run/game/server.key
+export BURBLE_GAME_CLIENT_CA=/run/game/participants-ca.pem
+umask 077
+mix deps.get --check-locked
+mix burble.private_game /run/game/invites mission idaptik \
+  infiltrator=/run/game/alice-public.pem hacker=/run/game/bob-public.pem
+----
+
+Use an existing operator-only parent directory and a new invitation directory.
+The terminal reports when it has written the invites. The players independently
+configure the expected WSS endpoint and host CA. Only the game channel is
+available. An HTTP response carries no seat information. Stopping the process
+invalidates all tickets and rejoin credentials. Restart with a new invite
+directory and distribute fresh invitations.
+
+With WSL2 NAT, the WSL address is normally unreachable from the other computer.
+Run this profile on a routable private interface, for example on a Linux host or
+a WSL VM with a private VPN interface. Native Windows players can connect to
+the same certificate name. When SSH supplies the route, forward only this mutual
+TLS listener and preserve the endpoint name used for certificate verification.
+The fixed-secret test relay is confined to one computer.
+
+== Evidence
+
+Run `bash scripts/private-game-check.sh` for a production-profile test with an
+ephemeral CA. Two independent TLS connections exercise exclusive seats, wrong
+credentials, command delivery, rejoin and fencing. The relay issues ephemeral
+acceptance receipts. The application owns tick order and applied-state evidence.
+Burble #254 tracks binary negotiation and durable recovery.

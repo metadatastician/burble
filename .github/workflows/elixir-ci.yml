@@ -96,6 +96,9 @@ jobs:
       - name: Real two-client WebSocket admission conformance
         working-directory: ${{ github.workspace }}
         run: cargo run --locked --manifest-path client/rust/Cargo.toml --example admission_conformance
+      - name: Production private-game TLS conformance
+        working-directory: ${{ github.workspace }}
+        run: bash scripts/private-game-check.sh
       - name: Bebop codegen gate (generator must run; drift reported)
         working-directory: ${{ github.workspace }}
         # Check A (ARMED): the generator must parse every .bop schema and
