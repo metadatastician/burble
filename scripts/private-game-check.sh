@@ -26,6 +26,11 @@ export MIX_ENV=prod BURBLE_PROFILE=private-game BURBLE_GAME_HOST=127.0.0.1 BURBL
 export BURBLE_GAME_PORT=${BURBLE_GAME_TEST_PORT:-24981} BURBLE_GAME_CERT="$dir/host.pem" BURBLE_GAME_KEY="$dir/host.key" BURBLE_GAME_CLIENT_CA="$dir/ca.pem"
 export PRIVATE_TEST_ENDPOINT="wss://127.0.0.1:$BURBLE_GAME_PORT/voice/websocket"
 cd "$root/server"
+# A restored crc dependency may cache a previous runner's absolute OTP path.
+# Its makefile honours the explicitly selected toolchain's ERTS_INCLUDE_DIR.
+export ERTS_INCLUDE_DIR
+ERTS_INCLUDE_DIR=$(erl -noshell -eval 'io:format("~s/erts-~s/include", [code:root_dir(), erlang:system_info(version)]), halt().')
+test -r "$ERTS_INCLUDE_DIR/erl_nif.h"
 mix compile
 mix burble.private_game "$dir/invites" fixture idaptik "infiltrator=$dir/infiltrator.pem" "hacker=$dir/hacker.pem" >"$dir/host.log" 2>&1 &
 host_pid=$!

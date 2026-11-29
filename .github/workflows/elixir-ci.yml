@@ -57,7 +57,7 @@ jobs:
       - name: Install system prerequisites for quicer/msquic
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y cmake perl build-essential libssl-dev
+          sudo apt-get install -y cmake perl build-essential libssl-dev libsrtp2-dev
       - name: Cache Mix dependencies
         uses: actions/cache@v6.1.0
         with:
