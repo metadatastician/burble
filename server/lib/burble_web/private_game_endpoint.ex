@@ -25,8 +25,12 @@ defmodule BurbleWeb.PrivateGameSocket do
   channel("game:*", BurbleWeb.GameChannel)
 
   @impl true
-  def connect(_params, socket, %{peer_data: %{ssl_cert: der}}) when is_binary(der) do
-    with {:ok, expiry} <- expires_at(der),
+  def connect(_params, socket, %{uri: uri, peer_data: %{ssl_cert: der}}) when is_binary(der) do
+    expected = BurbleWeb.PrivateGameEndpoint.struct_url()
+
+    with true <-
+           uri.scheme == "https" and uri.host == expected.host and uri.port == expected.port,
+         {:ok, expiry} <- expires_at(der),
          true <- expiry > System.system_time(:second) do
       subject = :crypto.hash(:sha256, der) |> Base.encode16(case: :lower)
       {:ok, assign(socket, :session_identity, %{subject: subject, expires_at: expiry})}
@@ -75,7 +79,7 @@ defmodule BurbleWeb.PrivateGameEndpoint do
   use Phoenix.Endpoint, otp_app: :burble
 
   socket("/voice", BurbleWeb.PrivateGameSocket,
-    websocket: [max_frame_size: 16_384, connect_info: [:peer_data]],
+    websocket: [max_frame_size: 16_384, connect_info: [:peer_data, :uri]],
     longpoll: false
   )
 

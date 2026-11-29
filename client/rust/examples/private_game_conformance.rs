@@ -49,6 +49,7 @@ async fn main() -> Result<()> {
         (Err(_), Ok(c)) => (second, c),
         _ => return Err("expected one exclusive seat".into()),
     };
+    assert_eq!(claim.last_seq, None);
     let mut peer = connect(dir, &b, "hacker", &endpoint).await?;
     b.claim(&mut peer, None).await?;
     let reply = active
@@ -72,7 +73,7 @@ async fn main() -> Result<()> {
     let mut replacement = connect(dir, &a, "infiltrator", &endpoint).await?;
     let rotated = a.claim(&mut replacement, Some(&claim.rejoin_token)).await?;
     assert_ne!(rotated.rejoin_token, claim.rejoin_token);
-    assert_eq!(rotated.last_seq, 1);
+    assert_eq!(rotated.last_seq, Some(1));
     assert!(
         active
             .push("command", json!({"cmd":"Jump","seq":2}))

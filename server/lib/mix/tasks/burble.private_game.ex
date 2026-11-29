@@ -33,7 +33,15 @@ defmodule Mix.Tasks.Burble.PrivateGame do
     # shuts the one-shot host down; a restart produces a fresh epoch.
     File.mkdir!(directory)
     File.chmod!(directory, 0o700)
-    {:ok, provision} = Admission.create(session, audience, roster)
+
+    ttl =
+      case Integer.parse(System.get_env("BURBLE_GAME_TTL_SECONDS", "1800")) do
+        {seconds, ""} when seconds in 1..3600 -> seconds
+        _ -> Mix.raise("BURBLE_GAME_TTL_SECONDS must be between 1 and 3600")
+      end
+
+    monitor = Process.monitor(Process.whereis(Admission))
+    {:ok, provision} = Admission.create(session, audience, roster, ttl_seconds: ttl)
 
     endpoint =
       String.replace_prefix(BurbleWeb.PrivateGameEndpoint.url(), "https://", "wss://") <>
@@ -47,6 +55,7 @@ defmodule Mix.Tasks.Burble.PrivateGame do
         game: audience,
         role: role,
         epoch: provision.epoch,
+        expires_at: provision.expires_at,
         ticket: grant.ticket,
         participant_id: grant.participant_id
       }
@@ -56,8 +65,19 @@ defmodule Mix.Tasks.Burble.PrivateGame do
       File.chmod!(path, 0o600)
     end
 
-    Mix.shell().info("Seat invitations written. Waiting for authenticated clients.")
-    Process.sleep(:infinity)
+    expiry = DateTime.from_unix!(provision.expires_at)
+
+    Mix.shell().info(
+      "Seat invitations written. Session expires at #{DateTime.to_iso8601(expiry)}."
+    )
+
+    receive do
+      {:DOWN, ^monitor, :process, _pid, _reason} ->
+        Mix.raise("Admission authority stopped. Restart the host with a fresh invite directory.")
+    after
+      max(0, provision.expires_at - System.system_time(:second)) * 1000 ->
+        Mix.shell().info("Private session expired. Restart the host for new invitations.")
+    end
   end
 
   def run(_), do: Mix.raise("expected INVITE_DIRECTORY SESSION AUDIENCE ROLE=CERT ...")

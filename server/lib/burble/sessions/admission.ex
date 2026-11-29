@@ -204,7 +204,7 @@ defmodule Burble.Sessions.Admission do
         role: role,
         participant_id: subject,
         rejoin_token: rejoin,
-        last_seq: seat.last_seq || 0,
+        last_seq: seat.last_seq,
         evidence: "accepted",
         issuer: "burble-admission"
       }

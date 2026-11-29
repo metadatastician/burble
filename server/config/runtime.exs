@@ -58,6 +58,17 @@ if private_game do
   unless private_ip and port in 1..65535,
     do: raise("private-game requires a private interface or loopback and a valid port")
 
+  ip_host = match?({:ok, _}, :inet.parse_strict_address(to_charlist(host)))
+
+  dns_host =
+    byte_size(host) in 1..253 and
+      Enum.all?(
+        String.split(host, "."),
+        &Regex.match?(~r/\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\z/, &1)
+      )
+
+  unless ip_host or dns_host, do: raise("BURBLE_GAME_HOST must be a hostname or bare IP address")
+
   origin = URI.to_string(%URI{scheme: "https", host: host, port: port})
 
   if URI.parse(origin).host != host or URI.parse(origin).path not in ["", nil],

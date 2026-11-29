@@ -28,7 +28,7 @@ pub struct Invite {
 /// independently of the consumer's simulation or checkpoint counters.
 pub struct Claim {
     pub rejoin_token: String,
-    pub last_seq: u64,
+    pub last_seq: Option<u64>,
 }
 
 fn invalid(message: &str) -> Error {
@@ -126,10 +126,15 @@ impl Invite {
             .as_str()
             .filter(|s| !s.is_empty())
             .ok_or_else(|| invalid("missing rejoin credential"))?;
-        let seq = r
-            .get("last_seq")
-            .and_then(Value::as_u64)
-            .ok_or_else(|| invalid("missing sequence high-water mark"))?;
+        let seq = match r.get("last_seq") {
+            Some(Value::Null) => None,
+            Some(value) => Some(
+                value
+                    .as_u64()
+                    .ok_or_else(|| invalid("invalid sequence high-water mark"))?,
+            ),
+            None => return Err(invalid("missing sequence high-water mark")),
+        };
         Ok(Claim {
             rejoin_token: token.to_owned(),
             last_seq: seq,

@@ -20,6 +20,7 @@ cd server
 export MIX_ENV=prod BURBLE_PROFILE=private-game
 export BURBLE_GAME_HOST=game.example.internal BURBLE_GAME_PORT=4443
 export BURBLE_GAME_BIND=192.168.1.24
+export BURBLE_GAME_TTL_SECONDS=3600
 export BURBLE_GAME_CERT=/run/game/server-chain.pem BURBLE_GAME_KEY=/run/game/server.key
 export BURBLE_GAME_CLIENT_CA=/run/game/participants-ca.pem
 umask 077
@@ -29,7 +30,9 @@ mix burble.private_game /run/game/invites mission idaptik \
 ----
 
 Use an existing operator-only parent directory and a new invitation directory.
-The terminal reports when it has written the invites. The players independently
+The host prints the expiry in UTC. The session lifetime defaults to 1,800 seconds
+and accepts values from 1 to 3,600. The process exits at expiry or if the
+admission authority is lost. A new session requires freshly issued invitations. The players independently
 configure the expected WSS endpoint and host CA. Only the game channel is
 available. An HTTP response carries no seat information. Stopping the process
 invalidates all tickets and rejoin credentials. Restart with a new invite
