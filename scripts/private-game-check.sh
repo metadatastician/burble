@@ -25,14 +25,8 @@ done
 export MIX_ENV=prod BURBLE_PROFILE=private-game BURBLE_GAME_HOST=127.0.0.1 BURBLE_GAME_BIND=127.0.0.1
 export BURBLE_GAME_PORT=${BURBLE_GAME_TEST_PORT:-24981} BURBLE_GAME_CERT="$dir/host.pem" BURBLE_GAME_KEY="$dir/host.key" BURBLE_GAME_CLIENT_CA="$dir/ca.pem"
 export PRIVATE_TEST_ENDPOINT="wss://127.0.0.1:$BURBLE_GAME_PORT/voice/websocket"
-cd "$root/server"
-# A restored crc dependency may cache a previous runner's absolute OTP path.
-# Its makefile honours the explicitly selected toolchain's ERTS_INCLUDE_DIR.
-export ERTS_INCLUDE_DIR
-ERTS_INCLUDE_DIR=$(elixir -e 'IO.write(Path.join([to_string(:code.root_dir()), "erts-#{:erlang.system_info(:version)}", "include"]))')
-test -r "$ERTS_INCLUDE_DIR/erl_nif.h"
-mix compile
-mix burble.private_game "$dir/invites" fixture idaptik "infiltrator=$dir/infiltrator.pem" "hacker=$dir/hacker.pem" >"$dir/host.log" 2>&1 &
+bash "$root/scripts/private-game-host.sh" prepare
+bash "$root/scripts/private-game-host.sh" serve "$dir/invites" fixture idaptik "infiltrator=$dir/infiltrator.pem" "hacker=$dir/hacker.pem" >"$dir/host.log" 2>&1 &
 host_pid=$!
 for ((i=0; i<120; i++)); do
   [[ -s "$dir/invites/hacker.json" && -s "$dir/invites/infiltrator.json" ]] && break

@@ -16,7 +16,6 @@ separately so clients can verify the certificate, including on a private VPN.
 
 [source,sh]
 ----
-cd server
 export MIX_ENV=prod BURBLE_PROFILE=private-game
 export BURBLE_GAME_HOST=game.example.internal BURBLE_GAME_PORT=4443
 export BURBLE_GAME_BIND=192.168.1.24
@@ -24,8 +23,8 @@ export BURBLE_GAME_TTL_SECONDS=3600
 export BURBLE_GAME_CERT=/run/game/server-chain.pem BURBLE_GAME_KEY=/run/game/server.key
 export BURBLE_GAME_CLIENT_CA=/run/game/participants-ca.pem
 umask 077
-mix deps.get --check-locked
-mix burble.private_game /run/game/invites mission idaptik \
+bash scripts/private-game-host.sh prepare
+bash scripts/private-game-host.sh serve /run/game/invites mission idaptik \
   infiltrator=/run/game/alice-public.pem hacker=/run/game/bob-public.pem
 ----
 
