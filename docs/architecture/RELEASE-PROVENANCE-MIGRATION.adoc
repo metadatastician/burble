@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Proposed isolated signer for Burble release archives
+
+Status is proposed. This design concerns Burble's OTP archive and consumers of its provenance.
+The implementation, public signer identity, first qualifying tag and promotion decision remain open.
+
+== Why the release needs a change
+
+At Burble revision `19f69f076da64614b3a07802c302c4f575b92ab9`, the build uploads the archive to Actions as
+`release-artifacts`. The release job publishes it independently of the provenance job.
+The latter calls the upstream generic SLSA generator at a commit SHA and passes a digest supplied by the build.
+Upstream explicitly requires an exact version tag in the workflow identity and rejects SHA calls.
+The estate lock rule requires SHA records. Rewriting the lock key alone cannot produce verifiable provenance.
+
+The public prerelease `v0.1.0-alpha.1` lists a tarball and no attestation asset.
+This establishes what is downloadable there. External mirrors and downstream verification policies still need an inventory.
+Historical archives and any existing evidence keep their original identity.
+
+* https://github.com/metadatastician/burble/blob/19f69f076da64614b3a07802c302c4f575b92ab9/.github/workflows/release.yml[Burble release workflow]
+* https://github.com/slsa-framework/slsa-github-generator/blob/v2.1.0/internal/builders/generic/README.md[Upstream generator version contract]
+* https://github.com/metadatastician/burble/releases/tag/v0.1.0-alpha.1[Existing public release]
+
+== Proposed ownership and trust
+
+The reusable signing workflow belongs with the estate's shared CI maintainers.
+The candidate home is `hyperpolymath/proven-cicd-and-workflows`. Its maintainers must accept the interface and publish a reviewed workflow commit before Burble can pin it.
+Burble owns its release tag, build recipe, archive naming, expected source commit and consumer migration.
+Keep the provider reusable. Give it a reviewed caller policy binding repository ID, release workflow path,
+protected tag rule and artifact selector. Other applications can supply their own reviewed policy.
+A caller cannot supply arbitrary certificate identities, download URLs, subjects or predicate bodies.
+
+. Build the OTP archive in a fresh unprivileged job without OIDC, attestation-write or release-write permissions.
+  Record the Actions artifact ID for this run and attempt. Pin build inputs and record their identities.
+. Invoke the provider by full commit SHA. In a fresh GitHub-hosted job, verify the event came from the approved
+  release workflow and protected tag, resolve the tag to its source commit, and bind the artifact ID to the same build run and attempt.
+  Refuse missing records, stale attempts, mismatched sources and ambiguous archive names.
+  Download the one expected archive into a fresh directory and compute SHA-256 over its bytes.
+  Keep the OTP tarball opaque. The signing job executes no caller code, downloaded program or build hook.
+. Give only the signing job `id-token: write`, `attestations: write` and the narrow read access needed
+  for the artifact. Use a SHA-pinned GitHub attestation action with reviewed transitive dependencies,
+  the verified archive name and computed digest. Export its Sigstore bundle under a distinct name.
+  The source and signing workflow identities must both be independently verifiable.
+. A separate publication job stages a draft containing the archive and bundle. A read-only verification
+  job downloads the staged bytes and checks the consumer policy below. Publish that exact draft only
+  after success and after rechecking staged asset IDs and digests. Restrict release writers and enforce
+  release immutability at publication. A retry may reuse identical assets. Any conflicting asset blocks publication.
+
+A candidate signing primitive already pinned elsewhere in Burble is
+https://github.com/actions/attest-build-provenance/blob/4d101475d8b20a2381f78447822ac1eab6504dd8/action.yml[actions/attest-build-provenance].
+Demonstrate the reusable workflow identity and source claims with a real signed canary before promoting it.
+An isolated job and a signed predicate alone do not establish SLSA Build L3 or the integrity of the build inputs.
+
+== Consumer migration and rollback
+
+. Inventory packagers, mirroring jobs and release instructions. Record the signer identities, formats and
+  verifier versions each consumer accepts. Preserve published archives and historical signatures.
+. Publish the proposed signer path, reviewed SHA, predicate type, CLI version, trust roots and rotation
+  procedure through a separately reviewed consumer policy. The policy selects a verifier by release range.
+  Never obtain expected values solely from the bundle or automatically fall back after a failed signature.
+. Stage a nonproduction canary. Give each participating consumer the same archive, digest and new bundle.
+  Where a working legacy bundle exists, verify both independently and compare their archive digests.
+  Record an unavailable legacy signature explicitly. Never synthesize historical attestations.
+. Rehearse refusal of modified archives, a valid signature from another workflow, a different source tag
+  or commit, a different signer commit, a stale run artifact, an omitted bundle and a failed verifier.
+  Keep the verification transcript, consumer identity and exact revisions.
+. After consumers accept the canary and the estate approves signer isolation and rotation, name the first
+  release tag that requires the new signer and announce the change. Publish only through the verified
+  draft path. If verification or adoption fails, keep the candidate in draft and the prior release available.
+  Rotate a signer through a reviewed, release-scoped policy update. Do not re-sign an old tag to make it pass.
+
+For an online canary, use a reviewed GitHub CLI with the following options.
+The values for the tag and source commit come from the independently trusted release policy.
+The signer path and commit identify the reusable provider. The archive and bundle are downloaded release assets.
+
+[source,sh]
+----
+gh attestation verify "$archive" --bundle "$bundle" \
+  --repo metadatastician/burble \
+  --signer-workflow "$approved_signer_workflow" --signer-digest "$approved_signer_commit" \
+  --source-ref "refs/tags/$approved_tag" --source-digest "$approved_source_commit" \
+  --predicate-type https://slsa.dev/provenance/v1 --deny-self-hosted-runners
+----
+
+Check the expected archive basename and reject any extra or missing subject in the verified statement.
+If offline use is required, ship an independently authenticated trusted-root snapshot and qualify the verifier offline.
+The upstream CLI documents the identity and digest options at
+https://cli.github.com/manual/gh_attestation_verify[gh attestation verify].
+Promotion requires a recorded positive canary and the negative controls above.
