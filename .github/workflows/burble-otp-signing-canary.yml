@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: MPL-2.0
+# Isolated non-release trial, stacked on Burble #297. No tags or releases.
+name: Burble OTP signing trial
+on:
+  push:
+    branches: [canary/burble-otp-signing]
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '27.3.4.4'
+          elixir-version: '1.17.3'
+      - name: Build the OTP archive from the locked Burble checkout
+        working-directory: server
+        env:
+          MIX_ENV: prod
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y cmake perl build-essential libssl-dev libsrtp2-dev
+          mix local.hex --force
+          mix local.rebar --force
+          mix deps.get --check-locked --only prod
+          mix release burble
+          git diff --exit-code -- mix.lock
+          tar -czf "$RUNNER_TEMP/burble-otp-canary-linux-amd64.tar.gz" -C _build/prod/rel burble
+      - name: Stage the archive for the isolated provider
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: burble-otp-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/burble-otp-canary-linux-amd64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  sign:
+    needs: build
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/burble-otp-signing-canary.yml@d72bdb8b9d261ea2ba914e139ac0e7946840415a
+    with:
+      artifact-id: ${{ needs.build.outputs.artifact-id }}
+  consume:
+    needs: [build, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: ${{ runner.temp }}/otp
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.sign.outputs.bundle-id }}
+          path: ${{ runner.temp }}/bundle
+          merge-multiple: true
+      - name: Verify the original and refuse altered evidence
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' -fsSL \
+            https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_amd64.tar.gz -o gh.tar.gz
+          echo 'a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033  gh.tar.gz' | sha256sum -c -
+          tar -xzf gh.tar.gz gh_2.106.0_linux_amd64/bin/gh
+          export PATH="$RUNNER_TEMP/gh_2.106.0_linux_amd64/bin:$PATH"
+          shopt -s nullglob
+          bundles=(bundle/*)
+          [[ ${#bundles[@]} == 1 && -s "${bundles[0]}" ]]
+          policy="$GITHUB_WORKSPACE/scripts/verify-otp-canary.sh"
+          subject=burble-otp-canary-linux-amd64.tar.gz
+          verify() { bash "$policy" "$1" "$2" "$3" "$GITHUB_RUN_ID" "$4"; }
+          refuse() {
+            local label=$1
+            shift
+            if verify "$@"; then echo "::error::Accepted $label"; exit 1; fi
+            echo "Refused $label"
+          }
+          verify "otp/$subject" "${bundles[0]}" "$GITHUB_SHA" "$ARTIFACT_ID"
+          mkdir changed
+          cp "otp/$subject" "changed/$subject"
+          printf x >> "changed/$subject"
+          refuse 'modified archive bytes' "changed/$subject" "${bundles[0]}" "$GITHUB_SHA" "$ARTIFACT_ID"
+          refuse 'wrong source commit' "otp/$subject" "${bundles[0]}" 0000000000000000000000000000000000000000 "$ARTIFACT_ID"
+          refuse 'different artifact ID' "otp/$subject" "${bundles[0]}" "$GITHUB_SHA" "$((ARTIFACT_ID+1))"
+          refuse 'missing bundle' "otp/$subject" missing.json "$GITHUB_SHA" "$ARTIFACT_ID"
+          verify "otp/$subject" "${bundles[0]}" "$GITHUB_SHA" "$ARTIFACT_ID"
