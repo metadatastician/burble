@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   scorecard:
-    uses: metadatastician/standards/.github/workflows/scorecard-reusable.yml@7641c7fdb01420696b5420ab85d88f599f32f609
+    uses: metadatastician/standards/.github/workflows/scorecard-reusable.yml@64a9d9e8e0aa53388f097aa442235fbf291fef61
     permissions:
       # A job-level `permissions:` block REPLACES the workflow-level grant rather
       # than merging with it, and a called reusable workflow may not request more

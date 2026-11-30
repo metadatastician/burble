@@ -11,5 +11,5 @@ permissions:
   contents: read
 jobs:
   mirror:
-    uses: metadatastician/standards/.github/workflows/mirror-reusable.yml@7641c7fdb01420696b5420ab85d88f599f32f609
+    uses: metadatastician/standards/.github/workflows/mirror-reusable.yml@64a9d9e8e0aa53388f097aa442235fbf291fef61
     secrets: inherit
