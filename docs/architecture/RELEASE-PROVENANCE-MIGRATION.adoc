@@ -2,7 +2,7 @@
 = Proposed isolated signer for Burble release archives
 
 Status is proposed. This design concerns Burble's OTP archive and consumers of its provenance.
-The implementation, public signer identity, first qualifying tag and promotion decision remain open.
+The production implementation, production signer identity, first qualifying tag and promotion decision remain open.
 
 == Why the release needs a change
 
@@ -50,6 +50,44 @@ https://github.com/actions/attest-build-provenance/blob/4d101475d8b20a2381f78447
 Demonstrate the reusable workflow identity and source claims with a real signed canary before promoting it.
 An isolated job and a signed predicate alone do not establish SLSA Build L3 or the integrity of the build inputs.
 
+== Non-release trial on 30 November 2026
+
+Burble built an OTP archive from source commit `21294d4cbb26e4c1551461702ce6e3dc3938d218`.
+The caller ran on `refs/heads/canary/burble-otp-signing`.
+GitHub resolved the shared workflow to `d72bdb8b9d261ea2ba914e139ac0e7946840415a`.
+The build, isolated signing job and read-only consumer all succeeded on attempt 1.
+The signer recorded one public attestation with the purpose `non-release OTP signing trial`.
+
+[cols="1,3",options="header"]
+|===
+|Evidence |Value
+|Archive | `burble-otp-canary-linux-amd64.tar.gz`
+|SHA-256 of the archive bytes | `8f7308eb5597519ac12ff5fb91367b3d57e643f670cd65d17e2ecc049294b77b`
+|Actions run and artifact IDs | Run `46420756052`, archive `15378891430`, bundle `15379675614`
+|Signer | `hyperpolymath/proven-cicd-and-workflows/.github/workflows/burble-otp-signing-canary.yml`
+|Predicate | `https://github.com/metadatastician/burble/attestations/otp-canary/v1`
+|Consumer | Burble's read-only `consume` job with GitHub CLI 2.106.0
+|===
+
+The consumer checked the signer path and commit, source ref and commit, hosted runner,
+archive name and digest, and run, attempt and artifact identity.
+It refused changed archive bytes, a different source commit, a different artifact ID and a missing bundle.
+It then verified the original a second time.
+An independent replay downloaded both artifacts, checked their transport digests and verified the same archive.
+With only the expected signer path, signer commit, source ref or predicate changed in turn, verification failed in all four cases.
+The original policy passed before and after those checks. Both runs used the same signed bundle.
+
+* https://github.com/metadatastician/burble/actions/runs/46420756052[Hosted trial and downloadable artifacts (seven-day retention)]
+* https://github.com/metadatastician/burble/attestations/74059543[Public attestation and transparency record]
+* https://github.com/metadatastician/burble/actions/runs/46420756052/job/141855757362[Consumer verification transcript]
+* https://github.com/metadatastician/burble/blob/21294d4cbb26e4c1551461702ce6e3dc3938d218/scripts/verify-otp-canary.sh[Consumer policy at the tested revision]
+* https://github.com/hyperpolymath/proven-cicd-and-workflows/blob/d72bdb8b9d261ea2ba914e139ac0e7946840415a/.github/workflows/burble-otp-signing-canary.yml[Signer at the tested revision]
+
+This qualifies the branch-scoped interface for one Burble consumer.
+The trial created no release or tag. External packager acceptance, production tag protection,
+build-provenance claims and verified publication of immutable release assets remain outstanding.
+The trial produced no legacy release signature for comparison.
+
 == Consumer migration and rollback
 
 . Inventory packagers, mirroring jobs and release instructions. Record the signer identities, formats and
@@ -68,7 +106,7 @@ An isolated job and a signed predicate alone do not establish SLSA Build L3 or t
   draft path. If verification or adoption fails, keep the candidate in draft and the prior release available.
   Rotate a signer through a reviewed, release-scoped policy update. Do not re-sign an old tag to make it pass.
 
-For an online canary, use a reviewed GitHub CLI with the following options.
+For the proposed production tag policy, use a reviewed GitHub CLI with the following options.
 The values for the tag and source commit come from the independently trusted release policy.
 The signer path and commit identify the reusable provider. The archive and bundle are downloaded release assets.
 
