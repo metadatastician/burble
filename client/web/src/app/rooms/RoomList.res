@@ -140,10 +140,10 @@ let rec fetchRooms = async (state: t): unit => {
 
       // Parse the JSON response into room records.
       // The API returns an array of room objects with participants nested.
-      let rawRooms: array<{..}> = %raw(`Array.isArray(json) ? json : (json.rooms || [])`)
+      let rawRooms: array<{..}> = %raw(`(json) => (Array.isArray(json) ? json : (json.rooms || []))`)(json)
 
       state.rooms = rawRooms->Array.map(raw => {
-        let rawParticipants: array<{..}> = %raw(`raw.participants || []`)
+        let rawParticipants: array<{..}> = %raw(`(raw) => (raw.participants || [])`)(raw)
         let participants = rawParticipants->Array.map(p => {
           userId: p["user_id"],
           displayName: p["display_name"],
@@ -153,11 +153,11 @@ let rec fetchRooms = async (state: t): unit => {
         {
           id: raw["id"],
           name: raw["name"],
-          roomType: %raw(`raw.room_type || raw.type || "voice"`),
-          maxParticipants: %raw(`raw.max_participants || 0`),
+          roomType: %raw(`(raw) => (raw.room_type || raw.type || "voice")`)(raw),
+          maxParticipants: %raw(`(raw) => (raw.max_participants || 0)`)(raw),
           participants,
-          isLocked: %raw(`!!raw.is_locked`),
-          bitrate: %raw(`raw.bitrate || 64`),
+          isLocked: %raw(`(raw) => (!!raw.is_locked)`)(raw),
+          bitrate: %raw(`(raw) => (raw.bitrate || 64)`)(raw),
         }
       })
 
@@ -350,7 +350,7 @@ and updateDom = (state: t): unit => {
   switch state.rootElement {
   | Some(root) =>
     // Find the room list container within the root.
-    let listContainer: {..} = %raw(`root.querySelector('[data-role="room-list"]')`)
+    let listContainer: {..} = %raw(`(root) => (root.querySelector('[data-role="room-list"]'))`)(root)
     let isNull: bool = (%raw(`v => v === null`))(listContainer)
     if !isNull {
       // Clear existing children.

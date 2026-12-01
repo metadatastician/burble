@@ -145,7 +145,7 @@ let sendMessageViaApi = async (
         "Authorization": `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      "body": %raw(`JSON.stringify(payload)`),
+      "body": %raw(`(payload) => (JSON.stringify(payload))`)(payload),
     })
 
     let json: {..} = await response["json"]()
@@ -182,8 +182,8 @@ let sendMessageViaChannel = (
   ~body: string,
 ): unit => {
   let payload = switch state.replyTo {
-  | Some(replyId) => %raw(`{ body: body, reply_to: replyId }`)
-  | None => %raw(`{ body: body }`)
+  | Some(replyId) => %raw(`(body, replyId) => ({ body: body, reply_to: replyId })`)(body, replyId)
+  | None => %raw(`(body) => ({ body: body })`)(body)
   }
 
   PhoenixSocket.push(channel, "text", payload)
@@ -315,7 +315,7 @@ let getReplies = (messages: array<message>, targetId: string): array<message> =>
 /// Shows "HH:MM" for today, "Yesterday HH:MM", or "MMM DD, HH:MM" for older.
 let formatTimestamp = (iso: string): string => {
   %raw(`
-    (() => {
+    (iso) => {
       try {
         const date = new Date(iso);
         const now = new Date();
@@ -339,8 +339,8 @@ let formatTimestamp = (iso: string): string => {
       } catch {
         return iso;
       }
-    })()
-  `)
+    }
+  `)(iso)
 }
 
 // ---------------------------------------------------------------------------

@@ -511,19 +511,19 @@ and startUpdateLoop = (controls: t): unit => {
     switch controls.rootElement {
     | Some(root) =>
       // ── Update status dot colour ──
-      let dots: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="status-dot"]'))`)
+      let dots: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="status-dot"]')))`)(root)
       dots->Array.forEach(dot => {
         dot["style"]["background"] = connectionColor(controls)
       })
 
       // ── Update status label text ──
-      let labels: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="status-label"]'))`)
+      let labels: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="status-label"]')))`)(root)
       labels->Array.forEach(label => {
         label["textContent"] = connectionLabel(controls)
       })
 
       // ── Update audio level meter fill ──
-      let meters: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="level-meter"]'))`)
+      let meters: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="level-meter"]')))`)(root)
       meters->Array.forEach(meter => {
         let fill: {..} = meter["firstChild"]
         let pct = Float.toString(controls.audioLevel *. 100.0)
@@ -540,7 +540,7 @@ and startUpdateLoop = (controls: t): unit => {
       })
 
       // ── Update mute button label ──
-      let muteBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="mute-btn"]'))`)
+      let muteBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="mute-btn"]')))`)(root)
       muteBtns->Array.forEach(btn => {
         btn["textContent"] = muteButtonLabel(controls)
         btn["title"] = muteButtonIcon(controls)
@@ -555,7 +555,7 @@ and startUpdateLoop = (controls: t): unit => {
       })
 
       // ── Update deafen button label ──
-      let deafenBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="deafen-btn"]'))`)
+      let deafenBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="deafen-btn"]')))`)(root)
       deafenBtns->Array.forEach(btn => {
         btn["textContent"] = deafenButtonLabel(controls)
         btn["title"] = deafenButtonIcon(controls)
@@ -570,13 +570,13 @@ and startUpdateLoop = (controls: t): unit => {
       })
 
       // ── Update mode button label ──
-      let modeBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="mode-btn"]'))`)
+      let modeBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="mode-btn"]')))`)(root)
       modeBtns->Array.forEach(btn => {
         btn["textContent"] = inputModeLabel(controls)
       })
 
       // ── Update PTT indicator visibility ──
-      let pttInds: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="ptt-indicator"]'))`)
+      let pttInds: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="ptt-indicator"]')))`)(root)
       pttInds->Array.forEach(ind => {
         if controls.inputMode == PushToTalk && controls.pttActive {
           ind["style"]["display"] = "inline-block"
@@ -586,7 +586,7 @@ and startUpdateLoop = (controls: t): unit => {
       })
 
       // ── Update leave button visibility ──
-      let leaveBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="leave-btn"]'))`)
+      let leaveBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="leave-btn"]')))`)(root)
       leaveBtns->Array.forEach(btn => {
         let isConnected = switch controls.connectionState {
         | VoiceEngine.Connected | VoiceEngine.Reconnecting => true
