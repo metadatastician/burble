@@ -41,7 +41,7 @@ jobs:
 
       - name: Validate A2ML manifests
         if: steps.detect.outputs.count > 0
-        uses: hyperpolymath/deed-ecosystem/validate-action@4cb8886be67cf0d67e150679d1213ea519c3806f
+        uses: hyperpolymath/deed-ecosystem/validate-action@1a090bb2f4588a51a682edc4c570472ced0e67d8
         with:
           path: '.'
           strict: 'false'
@@ -91,7 +91,7 @@ jobs:
       - name: Validate K9 contracts
         if: steps.detect.outputs.k9_count > 0
         # Later K9 archives contain dangling symlinks that GitHub cannot unpack.
-        uses: hyperpolymath/k9-ecosystem/validate-action@20f6be5b5a14a48680b236955b5c4ad9033d00d4
+        uses: hyperpolymath/k9-ecosystem/validate-action@bf7f5d53f6c3ce6258453e7f502b444b9fad7987
         with:
           path: '.'
           strict: 'false'
