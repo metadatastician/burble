@@ -168,7 +168,7 @@ defmodule Burble.MixProject do
       {:bandit, "~> 1.6"},
 
       # Authentication
-      {:bcrypt_elixir, "~> 3.2"},
+      {:bcrypt_elixir, "~> 4.0"},
       {:guardian, "~> 2.3"},
       # OTP 27 is the tested baseline. The former pre-OTP-26 upper bound
       # prevented JOSE security fixes from reaching the locked graph.
