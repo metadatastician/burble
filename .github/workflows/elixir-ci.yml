@@ -45,7 +45,7 @@ jobs:
           # tracks ffi/zig/build.zig's declared "Zig 0.15".
           version: '0.15.2'
       - name: Install just
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
           # Pin an explicit modern just: the Justfile uses `import?`
           # (optional import, just >= 1.19.0). Unversioned `tool: just`
@@ -57,7 +57,7 @@ jobs:
       - name: Install system prerequisites for quicer/msquic
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y cmake perl build-essential libssl-dev
+          sudo apt-get install -y cmake perl build-essential libssl-dev libsrtp2-dev
       - name: Cache Mix dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -96,6 +96,9 @@ jobs:
       - name: Real two-client WebSocket admission conformance
         working-directory: ${{ github.workspace }}
         run: cargo run --locked --manifest-path client/rust/Cargo.toml --example admission_conformance
+      - name: Production private-game TLS conformance
+        working-directory: ${{ github.workspace }}
+        run: bash scripts/private-game-check.sh
       - name: Bebop codegen gate (generator must run; drift reported)
         working-directory: ${{ github.workspace }}
         # Check A (ARMED): the generator must parse every .bop schema and

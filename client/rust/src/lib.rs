@@ -16,3 +16,6 @@ pub use error::Error;
 pub use game::{Auth, GameBroadcast, GameClient, JoinConfig, RelayOutcome};
 pub use phoenix::{Broadcast, PhoenixClient};
 pub use transport::{TextTransport, WebSocketTransport};
+
+#[cfg(feature = "private-game")]
+pub mod private_game;

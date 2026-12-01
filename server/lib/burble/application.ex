@@ -29,6 +29,20 @@ defmodule Burble.Application do
 
   @impl true
   def start(_type, _args) do
+    if Application.get_env(:burble, :private_game, false) do
+      children = [
+        {Phoenix.PubSub, name: Burble.PubSub},
+        Burble.Sessions.Admission,
+        BurbleWeb.PrivateGameEndpoint
+      ]
+
+      Supervisor.start_link(children, strategy: :rest_for_one, name: Burble.Supervisor)
+    else
+      start_full()
+    end
+  end
+
+  defp start_full do
     # Create the RateLimiter ETS table at app startup so it persists for the
     # BEAM's lifetime. Doing this in BurbleWeb.Plugs.RateLimiter.init/1 fails
     # because Plug.init/1 runs at COMPILE TIME in production releases, and

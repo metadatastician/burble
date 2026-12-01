@@ -19,7 +19,7 @@
     "res:dev": "rescript -w"
   },
   "dependencies": {
-    "phoenix": "1.8.16"
+    "phoenix": "1.8.17"
   },
   "devDependencies": {
     "@rescript/core": "1.6.1",

@@ -22,3 +22,22 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"
 
 [[example]]
 name = "idaptik_roundtrip"
+
+[features]
+# Use the TLS transport with only the caller-configured CA bundle.
+private-game = ["dep:rustls", "dep:serde", "tokio-tungstenite/__rustls-tls"]
+
+[dependencies.rustls]
+version = "0.23"
+optional = true
+default-features = false
+features = ["ring", "std", "tls12"]
+
+[dependencies.serde]
+version = "1"
+optional = true
+features = ["derive"]
+
+[[example]]
+name = "private_game_conformance"
+required-features = ["private-game"]
