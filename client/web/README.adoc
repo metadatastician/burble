@@ -117,7 +117,7 @@ in an `:e2ee` room rather than continuing in the clear.
 ----
 bun install          # once
 just client          # dev server on :8080
-bun run dev          # ReScript watch + Vite
+bun run dev          # ReScript watch + Bun dev server (:8080)
 bun run build        # production bundle
 bun run test         # run tests/ (bun test tests/)
 ----
