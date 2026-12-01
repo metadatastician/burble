@@ -20,6 +20,6 @@
     "vite": "8.4.0"
   },
   "dependencies": {
-    "phoenix": "1.8.16"
+    "phoenix": "1.8.17"
   }
 }
