@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   spark-theatre-gate:
-    uses: metadatastician/standards/.github/workflows/spark-theatre-gate.yml@7641c7fdb01420696b5420ab85d88f599f32f609
+    uses: metadatastician/standards/.github/workflows/spark-theatre-gate.yml@64a9d9e8e0aa53388f097aa442235fbf291fef61
     with:
       paths: "."
       enforce_zero_contract: false
