@@ -170,20 +170,20 @@ let passFailBg = (passed: bool): string =>
 /// Parse the JSON response from the self-test endpoint into our
 /// typed selfTestResponse structure.
 let parseResponse = (json: {..}): selfTestResponse => {
-  let tests: array<{..}> = %raw(`json.tests || []`)
+  let tests: array<{..}> = %raw(`(json) => (json.tests || [])`)(json)
   let parsedTests = tests->Array.map(t => {
-    let name: string = %raw(`t.name || "Unknown"`)
-    let passed: bool = %raw(`!!t.passed`)
-    let durationMs: float = %raw(`t.duration_ms || t.durationMs || 0`)
-    let detail: string = %raw(`t.detail || ""`)
+    let name: string = %raw(`(t) => (t.name || "Unknown")`)(t)
+    let passed: bool = %raw(`(t) => (!!t.passed)`)(t)
+    let durationMs: float = %raw(`(t) => (t.duration_ms || t.durationMs || 0)`)(t)
+    let detail: string = %raw(`(t) => (t.detail || "")`)(t)
     {name, passed, durationMs, detail}
   })
 
   {
-    allPassed: %raw(`!!json.all_passed || !!json.allPassed`),
-    mode: %raw(`json.mode || "unknown"`),
+    allPassed: %raw(`(json) => (!!json.all_passed || !!json.allPassed)`)(json),
+    mode: %raw(`(json) => (json.mode || "unknown")`)(json),
     tests: parsedTests,
-    totalDurationMs: %raw(`json.total_duration_ms || json.totalDurationMs || 0`),
+    totalDurationMs: %raw(`(json) => (json.total_duration_ms || json.totalDurationMs || 0)`)(json),
   }
 }
 
@@ -202,7 +202,7 @@ let rec runTest = async (panel: t): unit => {
     let response = await fetch(path)
     let ok: bool = response["ok"]
     if ok {
-      let json: {..} = await %raw(`response.json()`)
+      let json: {..} = await %raw(`(response) => (response.json())`)(response)
       let result = parseResponse(json)
       panel.lastResponse = Some(result)
       panel.errorMessage = None
@@ -468,7 +468,7 @@ and updateDom = (panel: t): unit => {
   switch panel.rootElement {
   | Some(root) =>
     // Find the content area within the root element.
-    let contentArea: {..} = %raw(`root.querySelector('[data-role="content"]')`)
+    let contentArea: {..} = %raw(`(root) => (root.querySelector('[data-role="content"]'))`)(root)
     let isNull: bool = (%raw(`v => v === null`))(contentArea)
     if isNull {
       () // Panel hasn't been rendered yet.
@@ -517,7 +517,7 @@ and updateDom = (panel: t): unit => {
       }
 
       // ── Update mode buttons active state ──
-      let modeBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="mode-btn"]'))`)
+      let modeBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="mode-btn"]')))`)(root)
       modeBtns->Array.forEach(btn => {
         let mode: string = btn["getAttribute"]("data-mode")
         let isActive = mode == modeToPath(panel.currentMode)

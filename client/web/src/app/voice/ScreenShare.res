@@ -235,12 +235,12 @@ and handleSdpOffer = async (engine: t, sdp: string): unit => {
   switch engine.peerConnection {
   | Some(pc) =>
     try {
-      let _: unit = await %raw(`(async () => {
+      let _: unit = await %raw(`async (pc, sdp) => {
         await pc.setRemoteDescription(new RTCSessionDescription({type: 'offer', sdp: sdp}));
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         return answer.sdp;
-      })()`)
+      }`)(pc, sdp)
 
       let pcObj = castFromJsObj(pc)
       let answerSdp: string = pcObj["localDescription"]["sdp"]

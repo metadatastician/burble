@@ -336,11 +336,11 @@ let startAudioLevelMonitoring = (engine: t): unit => {
     // Poll audio level every 50ms using a typed interval.
     let intervalId = setInterval(() => {
       // Read frequency data from the AnalyserNode.
-      let data: array<int> = %raw(`(() => {
+      let data: array<int> = %raw(`(analyser) => {
         const d = new Uint8Array(analyser.frequencyBinCount);
         analyser.getByteFrequencyData(d);
         return Array.from(d);
-      })()`)
+      }`)(analyser)
 
       // Compute RMS-like average normalised to 0.0-1.0.
       let sum = data->Array.reduce(0, (acc, v) => acc + v)
@@ -455,10 +455,10 @@ let setupChannelListeners = (engine: t, ch: PhoenixSocket.channel): unit => {
   // ── SDP Offer from server ──
   // The SFU sends an offer; we create an answer and send it back.
   PhoenixSocket.on(ch, "sdp_offer", (payload: JSON.t) => {
-    let sdp: string = %raw(`payload.sdp`)
+    let sdp: string = %raw(`(payload) => (payload.sdp)`)(payload)
     switch engine.peerConnection {
     | Some(pc) =>
-      let _ = %raw(`(async () => {
+      let _ = %raw(`async (pc, sdp) => {
         try {
           await pc.setRemoteDescription(new RTCSessionDescription({type: 'offer', sdp: sdp}));
           const answer = await pc.createAnswer();
@@ -466,14 +466,14 @@ let setupChannelListeners = (engine: t, ch: PhoenixSocket.channel): unit => {
         } catch (e) {
           console.error('[Burble] Failed to handle SDP offer:', e);
         }
-      })()`)
+      }`)(pc, sdp)
 
       // After setLocalDescription, send the answer SDP back to the server.
       // We use a short delay to ensure localDescription is set.
       setTimeout(() => {
         switch engine.peerConnection {
         | Some(pc2) =>
-          let answerSdp: string = %raw(`pc2.localDescription ? pc2.localDescription.sdp : ""`)
+          let answerSdp: string = %raw(`(pc2) => (pc2.localDescription ? pc2.localDescription.sdp : "")`)(pc2)
           if answerSdp != "" {
             PhoenixSocket.push(ch, "sdp_answer", {"sdp": answerSdp})
           }
@@ -489,16 +489,16 @@ let setupChannelListeners = (engine: t, ch: PhoenixSocket.channel): unit => {
   // ── ICE Candidate from server ──
   // The SFU sends ICE candidates for connectivity; we add them to the PC.
   PhoenixSocket.on(ch, "ice_candidate", (payload: JSON.t) => {
-    let candidateJson: string = %raw(`JSON.stringify(payload)`)
+    let candidateJson: string = %raw(`(payload) => (JSON.stringify(payload))`)(payload)
     switch engine.peerConnection {
     | Some(pc) =>
-      let _ = %raw(`(async () => {
+      let _ = %raw(`async (pc, candidateJson) => {
         try {
           await pc.addIceCandidate(new RTCIceCandidate(JSON.parse(candidateJson)));
         } catch (e) {
           console.error('[Burble] Failed to add ICE candidate:', e);
         }
-      })()`)
+      }`)(pc, candidateJson)
       ignore(pc)
     | None =>
       Console.error("[Burble] Received ICE candidate but no PeerConnection exists")
@@ -509,7 +509,7 @@ let setupChannelListeners = (engine: t, ch: PhoenixSocket.channel): unit => {
   // ── Peer joined ──
   // The server notifies us when a new participant joins the room.
   PhoenixSocket.on(ch, "peer_joined", (payload: JSON.t) => {
-    let peerId: string = %raw(`payload.peer_id || ""`)
+    let peerId: string = %raw(`(payload) => (payload.peer_id || "")`)(payload)
     Console.log2("[Burble] Peer joined:", peerId)
     switch engine.onPeerChange {
     | Some(cb) => cb()
@@ -521,7 +521,7 @@ let setupChannelListeners = (engine: t, ch: PhoenixSocket.channel): unit => {
   // ── Peer left ──
   // The server notifies us when a participant leaves; clean up audio.
   PhoenixSocket.on(ch, "peer_left", (payload: JSON.t) => {
-    let peerId: string = %raw(`payload.peer_id || ""`)
+    let peerId: string = %raw(`(payload) => (payload.peer_id || "")`)(payload)
     Console.log2("[Burble] Peer left:", peerId)
     removePeerAudio(engine, peerId)
     switch engine.onPeerChange {
@@ -534,8 +534,8 @@ let setupChannelListeners = (engine: t, ch: PhoenixSocket.channel): unit => {
   // ── Peer speaking state ──
   // The server relays speaking indicators from other participants.
   PhoenixSocket.on(ch, "peer_speaking", (payload: JSON.t) => {
-    let peerId: string = %raw(`payload.peer_id || ""`)
-    let speaking: bool = %raw(`!!payload.speaking`)
+    let peerId: string = %raw(`(payload) => (payload.peer_id || "")`)(payload)
+    let speaking: bool = %raw(`(payload) => (!!payload.speaking)`)(payload)
     switch engine.onPeerSpeaking {
     | Some(cb) => cb(peerId, speaking)
     | None => ()
@@ -605,7 +605,7 @@ let rec connect = async (engine: t, ~roomId: string, ~token: string): result<uni
 
     // 5. Add local audio tracks to the PeerConnection.
     // Each track is associated with the local stream for proper cleanup.
-    let tracks: array<{..}> = %raw(`stream.getAudioTracks()`)
+    let tracks: array<{..}> = %raw(`(stream) => (stream.getAudioTracks())`)(stream)
     tracks->Array.forEach(track => {
       let _ = %raw(`(pc, track, stream) => pc.addTrack(track, stream)`)(pc, track, stream)
     })
@@ -615,7 +615,7 @@ let rec connect = async (engine: t, ~roomId: string, ~token: string): result<uni
       let candidate = event["candidate"]
       let isNull: bool = (%raw(`v => v === null`))(candidate)
       if !isNull {
-        let json: {..} = %raw(`event.candidate.toJSON()`)
+        let json: {..} = %raw(`(event) => (event.candidate.toJSON())`)(event)
         switch engine.channel {
         | Some(ch2) =>
           PhoenixSocket.push(ch2, "ice_candidate", json)
@@ -707,7 +707,7 @@ let rec connect = async (engine: t, ~roomId: string, ~token: string): result<uni
 and attemptReconnect = (engine: t): unit => {
   if engine.reconnectAttempts < engine.maxReconnectAttempts {
     engine.reconnectAttempts = engine.reconnectAttempts + 1
-    let delayMs = %raw(`Math.min(1000 * Math.pow(2, engine.reconnectAttempts), 30000)`)
+    let delayMs = %raw(`(attempts) => (Math.min(1000 * Math.pow(2, attempts), 30000))`)(engine.reconnectAttempts)
     Console.log2(
       "[Burble] Reconnect attempt",
       `${Int.toString(engine.reconnectAttempts)}/${Int.toString(engine.maxReconnectAttempts)} in ${Int.toString(delayMs)}ms`,
@@ -734,13 +734,13 @@ let handleSdpOffer = async (engine: t, sdp: string): unit => {
   switch engine.peerConnection {
   | Some(pc) =>
     try {
-      let _: unit = await %raw(`(async () => {
+      let _: unit = await %raw(`async (pc, sdp) => {
         await pc.setRemoteDescription(new RTCSessionDescription({type: 'offer', sdp: sdp}));
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-      })()`)
+      }`)(pc, sdp)
 
-      let answerSdp: string = %raw(`pc.localDescription.sdp`)
+      let answerSdp: string = %raw(`(pc) => (pc.localDescription.sdp)`)(pc)
 
       switch engine.channel {
       | Some(ch) =>
@@ -762,7 +762,7 @@ let handleIceCandidate = async (engine: t, candidateJson: string): unit => {
   switch engine.peerConnection {
   | Some(pc) =>
     try {
-      let _: unit = await %raw(`pc.addIceCandidate(new RTCIceCandidate(JSON.parse(candidateJson)))`)
+      let _: unit = await %raw(`(pc, candidateJson) => (pc.addIceCandidate(new RTCIceCandidate(JSON.parse(candidateJson))))`)(pc, candidateJson)
       ignore(pc)
     } catch {
     | _exn =>
@@ -785,7 +785,7 @@ let disconnect = (engine: t): unit => {
   // Stop all local media tracks (releases microphone).
   switch engine.localStream {
   | Some(stream) =>
-    let tracks: array<{..}> = %raw(`stream.getTracks()`)
+    let tracks: array<{..}> = %raw(`(stream) => (stream.getTracks())`)(stream)
     tracks->Array.forEach(track => track["stop"]())
   | None => ()
   }

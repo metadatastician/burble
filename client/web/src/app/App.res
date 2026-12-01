@@ -94,8 +94,8 @@ let navigate = (app: t, route: Routes.route): unit => {
     app.currentRoute = route
     let path = Routes.toString(route)
     let pageTitle = Routes.title(route)
-    let _ = %raw(`window.history.pushState(null, "", path)`)
-    let _ = %raw(`document.title = pageTitle`)
+    let _ = %raw(`(path) => (window.history.pushState(null, "", path))`)(path)
+    let _ = %raw(`(pageTitle) => (document.title = pageTitle)`)(pageTitle)
   }
 }
 
