@@ -2,22 +2,21 @@
   "name": "@burble/web-client",
   "version": "0.1.0",
   "private": true,
-  "description": "Burble web client \u2014 ReScript sources, WebCrypto E2EE, and the test suite.",
+  "description": "Burble web client — ReScript sources, WebCrypto E2EE, and the test suite.",
   "license": "MPL-2.0",
   "type": "module",
   "scripts": {
     "res:build": "rescript",
     "res:dev": "rescript -w",
-    "dev": "bun run res:dev & bun run dev:vite",
-    "dev:vite": "vite",
-    "build": "bun run res:build && vite build",
+    "dev": "bun run res:dev & bun run dev:serve",
+    "dev:serve": "bun --port=8080 ./index.html",
+    "build": "bun run res:build && bun build ./index.html --outdir dist --minify --public-path=/ --chunk-naming=assets/[name]-[hash].[ext] --asset-naming=assets/[name]-[hash].[ext]",
     "test": "bun test tests/"
   },
   "devDependencies": {
     "@rescript/core": "1.6.1",
     "@rescript/runtime": "12.3.1",
-    "rescript": "12.3.1",
-    "vite": "8.4.0"
+    "rescript": "12.3.1"
   },
   "dependencies": {
     "phoenix": "1.8.17"
