@@ -98,7 +98,7 @@ or join parameters as evidence of loopback. Do not proxy or tunnel the local
 development listener to a remote network. Changing modes fences existing
 channels on their next operation.
 
-This patch does not provide a database-free production hosting profile.
+The original admission patch did not provide a database-free production hosting profile. The subsequent link:../developer/private-game-host.adoc[private-game profile] runs the game endpoint and admission authority over mutual TLS.
 The existing full production application still has its Store and other
 services. Switching `MIX_ENV` is not a secure hosted-session installation
 procedure. GSA, Gossamer and optional research proofs are not admission
