@@ -95,6 +95,24 @@ defmodule Mix.Tasks.Burble.PrivateGame do
       File.chmod!(path, 0o600)
     end
 
+    # The file invitation remains available to existing callers. A paired client
+    # retrieves only its own assignment over the already authenticated listener.
+    settings =
+      case System.get_env("BURBLE_GAME_SETTINGS_FILE") do
+        nil ->
+          %{}
+
+        file ->
+          with {:ok, %{size: n}} when n in 1..4096 <- File.stat(file),
+               {:ok, bytes} <- File.read(file),
+               {:ok, map} when is_map(map) <- Jason.decode(bytes) do
+            map
+          else
+            _ -> Mix.raise("expected a public game settings object of at most 4096 bytes")
+          end
+      end
+
+    :ok = Admission.enable_pickup(session, provision.epoch, Path.expand(directory), settings)
     expiry = DateTime.from_unix!(provision.expires_at)
 
     Mix.shell().info(

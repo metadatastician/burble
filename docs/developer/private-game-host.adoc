@@ -4,7 +4,22 @@ A trusted operator runs the Phoenix game endpoint, PubSub and the in-memory
 admission authority. Each player owns a different TLS private key. The operator
 receives their public certificates, chooses their roles and sends each player
 only their own invitation over a private channel. A copied invitation works
-only with the matching client certificate and private key.
+only with the matching client certificate and private key. Paired players
+can collect each new assignment directly from the private endpoint.
+
+== Repeat play with a paired device
+
+The player enrols the host address and CA, their own client certificate and
+local private key once. A client calls the Rust `private_game::pickup` API
+with the game and role on each subsequent run. The private TLS socket looks
+up the authenticated certificate on the operator's current roster. An explicit
+session ID selects among multiple matching assignments. A consumed seat
+requires its existing local rejoin credential. A revoked session or expired
+identity requires a new valid assignment or renewed enrolment respectively.
+
+The operator can set `BURBLE_GAME_SETTINGS_FILE` to a public JSON object
+of at most 4096 bytes before starting the host. Both seats receive those
+same settings. The game validates the fields it understands.
 
 == Start the host
 

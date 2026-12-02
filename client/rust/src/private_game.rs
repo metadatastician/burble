@@ -43,9 +43,133 @@ fn invalid(message: &str) -> Error {
     Error::Protocol(message.to_owned())
 }
 
+/// A fresh operator-authorized assignment returned privately to an enrolled participant.
+#[derive(Deserialize)]
+pub struct Assignment {
+    pub invite: Invite,
+    pub settings: Value,
+    pub claimed: bool,
+}
+
+fn game_path(protocol: &str) -> Result<&'static str, Error> {
+    match protocol {
+        PROTOCOL => Ok("/voice/websocket"),
+        crate::session::PROTOCOL => Ok("/session/websocket"),
+        _ => Err(invalid("unsupported private session protocol")),
+    }
+}
+
+/// Validate a pairing address before saving the independent trust configuration.
+pub fn validate_pairing_endpoint(endpoint: &str) -> Result<(), Error> {
+    trusted_url(endpoint).map(|_| ())
+}
+
+fn trusted_url(endpoint: &str) -> Result<Url, Error> {
+    let url = Url::parse(endpoint)?;
+    if url.scheme() != "wss"
+        || url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || !matches!(url.path(), "/voice/websocket" | "/session/websocket")
+    {
+        return Err(invalid("expected a configured private WSS game endpoint"));
+    }
+    Ok(url)
+}
+
+/// Pick up the current seat using an already trusted host, CA and client certificate.
+/// The TLS identity authorizes discovery; the returned ticket is still separately claimed.
+pub async fn pickup(
+    endpoint: &str,
+    game: &str,
+    role: &str,
+    selected: Option<&str>,
+    ca: &[u8],
+    certificate: &[u8],
+    key: &[u8],
+) -> Result<Assignment, Error> {
+    let mut expected = trusted_url(endpoint)?;
+    expected.set_path("/voice/websocket");
+    let socket = connect_tls(expected.clone(), ca, certificate, key).await?;
+    let mut client = PhoenixClient::new(socket);
+    let mut params = json!({"role": role});
+    if let Some(id) = selected {
+        params["session"] = json!(id);
+    }
+    let reply = client.join(&format!("paired:{game}"), params).await;
+    client.leave().await;
+    let value = match reply {
+        Ok(value) => value,
+        Err(Error::Rejected { response, .. }) if response["reason"] == "choose_session" => {
+            return Err(invalid(
+                "several assignments match; select the intended session",
+            ));
+        }
+        Err(Error::Rejected { .. }) => {
+            return Err(invalid("no current assignment for this paired seat"));
+        }
+        Err(other) => return Err(other),
+    };
+    let assigned: Assignment =
+        serde_json::from_value(value).map_err(|_| invalid("invalid paired assignment"))?;
+    let invite = &assigned.invite;
+    expected.set_path(game_path(&invite.protocol)?);
+    if invite.game != game
+        || invite.role != role
+        || selected.is_some_and(|id| id != invite.session_id)
+        || trusted_url(&invite.endpoint)? != expected
+        || !assigned.settings.is_object()
+        || assigned.claimed != invite.ticket.is_empty()
+    {
+        return Err(invalid(
+            "assignment does not match the paired game, host and seat",
+        ));
+    }
+    Ok(assigned)
+}
+
+async fn connect_tls(
+    mut url: Url,
+    ca: &[u8],
+    certificate: &[u8],
+    key: &[u8],
+) -> Result<WebSocketTransport, Error> {
+    let mut roots = rustls::RootCertStore::empty();
+    for der in CertificateDer::pem_slice_iter(ca) {
+        roots
+            .add(der.map_err(|_| invalid("invalid host CA PEM"))?)
+            .map_err(|_| invalid("invalid host trust root"))?;
+    }
+    if roots.is_empty() {
+        return Err(invalid("empty host trust store"));
+    }
+    let certs = CertificateDer::pem_slice_iter(certificate)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| invalid("invalid participant certificate"))?;
+    let key = PrivateKeyDer::from_pem_slice(key).map_err(|_| invalid("invalid participant key"))?;
+    let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map_err(|_| invalid("TLS versions unavailable"))?
+    .with_root_certificates(roots)
+    .with_client_auth_cert(certs, key)
+    .map_err(|_| invalid("invalid participant identity"))?;
+    url.set_query(Some("vsn=2.0.0"));
+    let (socket, _) = connect_async_tls_with_config(
+        url.as_str(),
+        None,
+        false,
+        Some(Connector::Rustls(Arc::new(tls))),
+    )
+    .await?;
+    Ok(WebSocketTransport { socket })
+}
+
 impl Invite {
-    /// Use a trusted endpoint supplied by the operator independently of the
-    /// invitation. No redirects, cookies, system roots or credential-bearing URLs.
+    /// Verify the game endpoint independently of the invitation before presenting an identity.
     pub async fn connect(
         &self,
         expected_endpoint: &str,
@@ -53,56 +177,13 @@ impl Invite {
         certificate: &[u8],
         key: &[u8],
     ) -> Result<WebSocketTransport, Error> {
-        let mut url = Url::parse(expected_endpoint)?;
-        let path = match self.protocol.as_str() {
-            PROTOCOL => "/voice/websocket",
-            crate::session::PROTOCOL => "/session/websocket",
-            _ => return Err(invalid("unsupported private session protocol")),
-        };
-        if url != Url::parse(&self.endpoint)?
-            || url.scheme() != "wss"
-            || url.host().is_none()
-            || !url.username().is_empty()
-            || url.password().is_some()
-            || url.query().is_some()
-            || url.fragment().is_some()
-            || url.path() != path
-        {
+        let url = trusted_url(expected_endpoint)?;
+        if url != trusted_url(&self.endpoint)? || url.path() != game_path(&self.protocol)? {
             return Err(invalid(
                 "expected the configured private WSS game endpoint and negotiated protocol",
             ));
         }
-        let mut roots = rustls::RootCertStore::empty();
-        for der in CertificateDer::pem_slice_iter(ca) {
-            roots
-                .add(der.map_err(|_| invalid("invalid host CA PEM"))?)
-                .map_err(|_| invalid("invalid host trust root"))?;
-        }
-        if roots.is_empty() {
-            return Err(invalid("empty host trust store"));
-        }
-        let certs = CertificateDer::pem_slice_iter(certificate)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|_| invalid("invalid participant certificate"))?;
-        let key =
-            PrivateKeyDer::from_pem_slice(key).map_err(|_| invalid("invalid participant key"))?;
-        let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_safe_default_protocol_versions()
-        .map_err(|_| invalid("TLS versions unavailable"))?
-        .with_root_certificates(roots)
-        .with_client_auth_cert(certs, key)
-        .map_err(|_| invalid("invalid participant identity"))?;
-        url.set_query(Some("vsn=2.0.0"));
-        let (socket, _) = connect_async_tls_with_config(
-            url.as_str(),
-            None,
-            false,
-            Some(Connector::Rustls(Arc::new(tls))),
-        )
-        .await?;
-        Ok(WebSocketTransport { socket })
+        connect_tls(url, ca, certificate, key).await
     }
 
     pub async fn claim<T: TextTransport>(

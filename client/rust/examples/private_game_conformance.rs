@@ -31,7 +31,28 @@ async fn main() -> Result<()> {
     let path = dir.join("invites/infiltrator.json");
     let original = fs::read(path)?;
     let a: Invite = serde_json::from_slice(&original)?;
-    let b: Invite = serde_json::from_slice(&fs::read(dir.join("invites/hacker.json"))?)?;
+    let ca = fs::read(dir.join("ca.pem"))?;
+    let cert = fs::read(dir.join("hacker.pem"))?;
+    let key = fs::read(dir.join("hacker.key"))?;
+    let enrolled =
+        burble_client::private_game::pickup(&endpoint, "idaptik", "hacker", None, &ca, &cert, &key)
+            .await?;
+    assert!(!enrolled.claimed);
+    assert_eq!(enrolled.invite.epoch, a.epoch);
+    assert!(
+        burble_client::private_game::pickup(
+            &endpoint,
+            "idaptik",
+            "infiltrator",
+            None,
+            &ca,
+            &cert,
+            &key
+        )
+        .await
+        .is_err()
+    );
+    let b = enrolled.invite;
     let mut other_cert = connect(dir, &a, "hacker", &endpoint).await?;
     assert!(a.claim(&mut other_cert, None).await.is_err());
 
@@ -52,6 +73,19 @@ async fn main() -> Result<()> {
     assert_eq!(claim.last_seq, None);
     let mut peer = connect(dir, &b, "hacker", &endpoint).await?;
     b.claim(&mut peer, None).await?;
+    assert!(
+        burble_client::private_game::pickup(
+            &endpoint,
+            "idaptik",
+            "hacker",
+            Some(&b.session_id),
+            &ca,
+            &cert,
+            &key
+        )
+        .await?
+        .claimed
+    );
     let reply = active
         .push("command", json!({"cmd":"Jump", "seq":1, "at":1}))
         .await?;
