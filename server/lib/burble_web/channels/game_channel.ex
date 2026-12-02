@@ -188,7 +188,7 @@ defmodule BurbleWeb.GameChannel do
 
       :scoped ->
         with true <- params["protocol"] == Admission.protocol() and json_only?(params),
-             {:ok, credential} <- join_credential(params),
+             {:ok, credential} <- Admission.join_credential(params),
              {:ok, lease, receipt} <-
                Admission.claim(
                  Map.get(socket.assigns, :session_identity),
@@ -208,11 +208,6 @@ defmodule BurbleWeb.GameChannel do
         {:error, :session_mode_unavailable}
     end
   end
-
-  defp join_credential(%{"ticket" => _, "rejoin_token" => _}), do: {:error, :ambiguous_credential}
-  defp join_credential(%{"ticket" => ticket}), do: {:ok, {:ticket, ticket}}
-  defp join_credential(%{"rejoin_token" => token}), do: {:ok, {:rejoin, token}}
-  defp join_credential(_), do: {:error, :ticket_required}
 
   defp json_only?(params),
     do:

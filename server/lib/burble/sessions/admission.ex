@@ -85,6 +85,15 @@ defmodule Burble.Sessions.Admission do
     call({:claim, identity, session_id, audience, role, epoch, credential})
   end
 
+  def join_credential(%{"ticket" => _, "rejoin_token" => _}), do: {:error, :ambiguous_credential}
+  def join_credential(%{"ticket" => ticket}), do: {:ok, {:ticket, ticket}}
+  def join_credential(%{"rejoin_token" => token}), do: {:ok, {:rejoin, token}}
+  def join_credential(_), do: {:error, :ticket_required}
+
+  @doc "Execute a journal operation under the current channel PID, identity, epoch and lease."
+  def with_current_result(lease, effect) when is_function(effect, 0),
+    do: call({:result, lease, effect})
+
   @doc """
   Run an effect while the calling process owns a current lease.
 
@@ -219,6 +228,12 @@ defmodule Burble.Sessions.Admission do
       {:error, reason} -> {:reply, {:error, reason}, state}
       _ -> {:reply, {:error, :scope_mismatch}, state}
     end
+  end
+
+  def handle_call({:result, lease, effect}, {pid, _}, state) do
+    state = expire(state)
+    result = with {:ok, _} <- current(state, lease, pid), do: effect.()
+    {:reply, result, state}
   end
 
   def handle_call({:effect, lease, seq, effect}, {pid, _}, state) do

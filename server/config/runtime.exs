@@ -75,7 +75,13 @@ if private_game do
     do: raise("invalid BURBLE_GAME_HOST")
 
   config :burble, :private_game, true
-  config :burble, :game_session_mode, :scoped
+
+  if directory = System.get_env("BURBLE_GAME_JOURNAL_DIR") do
+    config :burble, :game_journal_directory, directory
+    config :burble, :game_session_mode, :journal
+  else
+    config :burble, :game_session_mode, :scoped
+  end
 
   config :burble, BurbleWeb.PrivateGameEndpoint,
     server: true,

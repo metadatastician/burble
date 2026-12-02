@@ -1,12 +1,34 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use crate::{Error, TextTransport};
+use crate::{Error, TextTransport, TransportFrame};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, time::Duration};
 use tokio::time::{Instant, timeout};
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 const HEARTBEAT_AFTER: Duration = Duration::from_secs(15);
+
+pub(crate) enum Reply {
+    Json(Value),
+    Binary(Vec<u8>),
+}
+
+impl Reply {
+    pub(crate) fn json(self) -> Result<Value, Error> {
+        match self {
+            Self::Json(value) => Ok(value),
+            Self::Binary(data) => Err(Error::Protocol(format!(
+                "expected a text control reply, received {} binary bytes",
+                data.len()
+            ))),
+        }
+    }
+}
+
+enum Incoming {
+    Text(Option<String>, Option<String>, String, String, Value),
+    BinaryReply(String, Vec<u8>),
+}
 
 /// Non-reply message received on the joined channel.
 #[derive(Debug, Clone, PartialEq)]
@@ -58,8 +80,11 @@ impl<T: TextTransport> PhoenixClient<T> {
         Ok(())
     }
 
-    async fn read_frame(&mut self) -> Result<(Option<String>, String, String, Value), Error> {
-        let text = self.transport.recv_text().await?.ok_or(Error::Closed)?;
+    async fn read_frame(&mut self) -> Result<Incoming, Error> {
+        let text = match self.transport.recv_frame().await?.ok_or(Error::Closed)? {
+            TransportFrame::Text(text) => text,
+            TransportFrame::Binary(bytes) => return self.binary_reply(&bytes),
+        };
         let value: Value = serde_json::from_str(&text)?;
         let Value::Array(mut parts) = value else {
             return Err(Error::Protocol(format!("frame is not an array: {text}")));
@@ -78,20 +103,62 @@ impl<T: TextTransport> PhoenixClient<T> {
             .expect("length checked")
             .as_str()
             .map(str::to_owned);
-        Ok((msg_ref, topic, event, payload))
+        let join_ref = parts.pop().and_then(|v| v.as_str().map(str::to_owned));
+        Ok(Incoming::Text(join_ref, msg_ref, topic, event, payload))
+    }
+
+    fn binary_reply(&self, bytes: &[u8]) -> Result<Incoming, Error> {
+        let invalid = || Error::Protocol("invalid Phoenix binary reply".into());
+        let [1, a, b, c, d, rest @ ..] = bytes else {
+            return Err(invalid());
+        };
+        if bytes.len() > 65_536 {
+            return Err(invalid());
+        }
+        let mut tail = rest;
+        let mut fields = Vec::with_capacity(4);
+        for size in [a, b, c, d] {
+            let (field, body) = tail.split_at_checked(*size as usize).ok_or_else(invalid)?;
+            fields.push(std::str::from_utf8(field).map_err(|_| invalid())?);
+            tail = body;
+        }
+        if self.join_ref.as_deref() != Some(fields[0])
+            || self.topic.as_deref() != Some(fields[2])
+            || fields[1].is_empty()
+            || fields[3] != "ok"
+        {
+            return Err(invalid());
+        }
+        Ok(Incoming::BinaryReply(fields[1].to_owned(), tail.to_vec()))
     }
 
     fn classify(
         &mut self,
-        (msg_ref, topic, event, payload): (Option<String>, String, String, Value),
+        incoming: Incoming,
+        expected: Option<(&str, &str)>,
     ) -> Result<Classified, Error> {
+        let (join_ref, msg_ref, topic, event, payload) = match incoming {
+            Incoming::BinaryReply(msg_ref, bytes) => {
+                return Ok(Classified::Reply {
+                    msg_ref,
+                    response: Ok(Reply::Binary(bytes)),
+                });
+            }
+            Incoming::Text(j, r, t, e, p) => (j, r, t, e, p),
+        };
         match event.as_str() {
             "phx_reply" => {
-                if msg_ref
-                    .as_ref()
-                    .is_some_and(|value| self.heartbeat_ref.as_ref() == Some(value))
+                if topic == "phoenix"
+                    && msg_ref
+                        .as_ref()
+                        .is_some_and(|value| self.heartbeat_ref.as_ref() == Some(value))
                 {
                     self.heartbeat_ref = None;
+                    return Ok(Classified::Consumed);
+                }
+                if expected.is_some_and(|(wanted_topic, wanted_join)| {
+                    topic != wanted_topic || join_ref.as_deref() != Some(wanted_join)
+                }) {
                     return Ok(Classified::Consumed);
                 }
                 let msg_ref =
@@ -103,7 +170,7 @@ impl<T: TextTransport> PhoenixClient<T> {
                     .to_owned();
                 let response = payload.get("response").cloned().unwrap_or(Value::Null);
                 let response = if status == "ok" {
-                    Ok(response)
+                    Ok(Reply::Json(response))
                 } else {
                     Err(Error::Rejected { status, response })
                 };
@@ -120,7 +187,7 @@ impl<T: TextTransport> PhoenixClient<T> {
         }
     }
 
-    async fn await_reply(&mut self, wanted: &str) -> Result<Value, Error> {
+    async fn await_reply(&mut self, wanted: &str, topic: &str, join: &str) -> Result<Reply, Error> {
         let deadline = Instant::now() + REPLY_TIMEOUT;
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -130,9 +197,14 @@ impl<T: TextTransport> PhoenixClient<T> {
             let frame = timeout(remaining, self.read_frame())
                 .await
                 .map_err(|_| Error::Timeout("Phoenix reply"))??;
-            match self.classify(frame)? {
+            match self.classify(frame, Some((topic, join)))? {
                 Classified::Reply { msg_ref, response } if msg_ref == wanted => return response,
-                Classified::Broadcast(message) => self.pending.push_back(message),
+                Classified::Broadcast(message) => {
+                    if self.pending.len() >= 1024 {
+                        return Err(Error::Protocol("pending broadcast limit".into()));
+                    }
+                    self.pending.push_back(message);
+                }
                 Classified::Reply { .. } | Classified::Consumed => {}
             }
         }
@@ -146,7 +218,7 @@ impl<T: TextTransport> PhoenixClient<T> {
         let msg_ref = self.take_ref();
         self.send_frame(Some(&msg_ref), &msg_ref, topic, "phx_join", params)
             .await?;
-        let response = self.await_reply(&msg_ref).await?;
+        let response = self.await_reply(&msg_ref, topic, &msg_ref).await?.json()?;
         self.topic = Some(topic.to_owned());
         self.join_ref = Some(msg_ref);
         Ok(response)
@@ -154,15 +226,52 @@ impl<T: TextTransport> PhoenixClient<T> {
 
     /// Push an event and return the channel's response.
     pub async fn push(&mut self, event: &str, payload: Value) -> Result<Value, Error> {
+        self.control(event, payload).await?.json()
+    }
+
+    pub(crate) async fn control(&mut self, event: &str, payload: Value) -> Result<Reply, Error> {
         let topic = self
             .topic
             .clone()
             .ok_or_else(|| Error::Protocol("push before join".into()))?;
-        let join_ref = self.join_ref.clone();
+        let join_ref = self
+            .join_ref
+            .clone()
+            .ok_or_else(|| Error::Protocol("missing join ref".into()))?;
         let msg_ref = self.take_ref();
-        self.send_frame(join_ref.as_deref(), &msg_ref, &topic, event, payload)
+        self.send_frame(Some(&join_ref), &msg_ref, &topic, event, payload)
             .await?;
-        self.await_reply(&msg_ref).await
+        self.await_reply(&msg_ref, &topic, &join_ref).await
+    }
+
+    #[cfg(feature = "private-game")]
+    pub(crate) async fn push_bytes(&mut self, event: &str, data: &[u8]) -> Result<Value, Error> {
+        let msg_ref = self.take_ref();
+        let topic = self
+            .topic
+            .as_deref()
+            .ok_or_else(|| Error::Protocol("push before join".into()))?;
+        let join_ref = self
+            .join_ref
+            .as_deref()
+            .ok_or_else(|| Error::Protocol("missing join ref".into()))?;
+        let fields = [join_ref, &msg_ref, topic, event];
+        let mut bytes = vec![0];
+        for field in fields {
+            bytes.push(
+                u8::try_from(field.len())
+                    .map_err(|_| Error::Protocol("oversized Phoenix field".into()))?,
+            );
+        }
+        for field in fields {
+            bytes.extend_from_slice(field.as_bytes());
+        }
+        bytes.extend_from_slice(data);
+        self.transport.send_binary(bytes).await?;
+        self.last_send = Instant::now();
+        let topic = topic.to_owned();
+        let join_ref = join_ref.to_owned();
+        self.await_reply(&msg_ref, &topic, &join_ref).await?.json()
     }
 
     /// Wait for the next channel broadcast, maintaining socket heartbeats.
@@ -186,7 +295,7 @@ impl<T: TextTransport> PhoenixClient<T> {
             let slice = remaining.min(heartbeat_wait.max(Duration::from_millis(50)));
             match timeout(slice, self.read_frame()).await {
                 Err(_) => {}
-                Ok(frame) => match self.classify(frame?)? {
+                Ok(frame) => match self.classify(frame?, None)? {
                     Classified::Broadcast(message) => return Ok(Some(message)),
                     Classified::Reply { .. } | Classified::Consumed => {}
                 },
@@ -209,7 +318,7 @@ impl<T: TextTransport> PhoenixClient<T> {
 enum Classified {
     Reply {
         msg_ref: String,
-        response: Result<Value, Error>,
+        response: Result<Reply, Error>,
     },
     Broadcast(Broadcast),
     Consumed,
@@ -298,6 +407,28 @@ mod tests {
                 payload: json!({"role": "infiltrator"}),
             }
         );
+    }
+
+    #[tokio::test]
+    async fn refuses_to_credit_foreign_topic_or_join_reference() {
+        let reply = |join: &str, topic: &str, accepted: bool| {
+            frame(json!([join, "1", topic, "phx_reply",
+            {"status": "ok", "response":{"accepted":accepted}}]))
+        };
+        let transport = MockTransport {
+            sent: Arc::new(Mutex::new(Vec::new())),
+            received: [
+                reply("1", "game:other", false),
+                reply("0", "game:s", false),
+                reply("1", "game:s", true),
+            ]
+            .into(),
+        };
+        let response = PhoenixClient::new(transport)
+            .join("game:s", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(response["accepted"], true);
     }
 
     #[tokio::test]

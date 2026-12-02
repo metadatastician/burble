@@ -83,6 +83,11 @@ defmodule BurbleWeb.PrivateGameEndpoint do
     longpoll: false
   )
 
+  socket("/session", BurbleWeb.SessionSocket,
+    websocket: [max_frame_size: 65_536, connect_info: [:peer_data, :uri]],
+    longpoll: false
+  )
+
   plug(:missing)
   defp missing(conn, _opts), do: Plug.Conn.send_resp(conn, 404, "")
 end

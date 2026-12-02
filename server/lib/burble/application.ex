@@ -30,11 +30,16 @@ defmodule Burble.Application do
   @impl true
   def start(_type, _args) do
     if Application.get_env(:burble, :private_game, false) do
-      children = [
-        {Phoenix.PubSub, name: Burble.PubSub},
-        Burble.Sessions.Admission,
-        BurbleWeb.PrivateGameEndpoint
-      ]
+      journal =
+        case Application.fetch_env(:burble, :game_journal_directory) do
+          {:ok, directory} -> [{Burble.Sessions.SessionJournal, directory: directory}]
+          :error -> []
+        end
+
+      children =
+        [{Phoenix.PubSub, name: Burble.PubSub}] ++
+          journal ++
+          [Burble.Sessions.Admission, BurbleWeb.PrivateGameEndpoint]
 
       Supervisor.start_link(children, strategy: :rest_for_one, name: Burble.Supervisor)
     else

@@ -192,3 +192,6 @@ generated/tlaiser/
 generated/wokelangiser/
 generated/alloyiser/
 generated/abi/
+
+/server/priv/burble-session-journal
+/server/session-journal/target/

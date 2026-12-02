@@ -147,3 +147,5 @@ skip is not made into a pass by this change. Full hosted two-client/chaos and
 No compile-only Idris2 result, research proof, HTTP response, transport send,
 scan with incomplete coverage or absence of a reported alert upgrades these
 claims to runtime proof or consumer readiness.
+
+The optional single-host 0.8 journal is specified in link:0019-private-session-journal.adoc[ADR-0019].
