@@ -23,6 +23,7 @@ defmodule BurbleWeb.PrivateGameSocket do
   )
 
   channel("game:*", BurbleWeb.GameChannel)
+  channel("paired:*", BurbleWeb.PrivateGamePickupChannel)
 
   @impl true
   def connect(_params, socket, %{uri: uri, peer_data: %{ssl_cert: der}}) when is_binary(der) do
@@ -72,6 +73,26 @@ defmodule BurbleWeb.PrivateGameSocket do
   end
 
   defp iso_time(_), do: :error
+end
+
+defmodule BurbleWeb.PrivateGamePickupChannel do
+  @moduledoc "Certificate-bound current assignment lookup on the private TLS endpoint."
+  use Phoenix.Channel
+
+  @impl true
+  def join(
+        "paired:" <> audience,
+        %{"role" => role} = params,
+        %{assigns: %{session_identity: identity}} = socket
+      ) do
+    case Burble.Sessions.Admission.pickup(identity, audience, role, Map.get(params, "session")) do
+      {:ok, assignment} -> {:ok, assignment, socket}
+      {:error, :choose_session} -> {:error, %{reason: "choose_session"}}
+      _ -> {:error, %{reason: "no_current_assignment"}}
+    end
+  end
+
+  def join(_, _, _), do: {:error, %{reason: "no_current_assignment"}}
 end
 
 defmodule BurbleWeb.PrivateGameEndpoint do

@@ -66,6 +66,15 @@ defmodule Burble.Sessions.Admission do
   """
   def close(session_id), do: call({:close, session_id})
 
+  @doc "Trusted host registration of its private invitation directory for paired participants."
+  def enable_pickup(session, epoch, directory, settings) do
+    call({:enable_pickup, session, epoch, directory, settings})
+  end
+
+  @doc "Return only the authenticated principal's current assignment in the requested scope."
+  def pickup(identity, audience, role, selected \\ nil),
+    do: call({:pickup, identity, audience, role, selected})
+
   @doc """
   Claim a seat with a ticket or replace its lease with a rejoin token.
 
@@ -178,6 +187,62 @@ defmodule Burble.Sessions.Admission do
   end
 
   def handle_call({:close, id}, _from, state), do: {:reply, :ok, revoke(state, id)}
+
+  def handle_call({:enable_pickup, id, epoch, directory, settings}, _from, state) do
+    state = expire(state)
+
+    with {:ok, session} <- fetch_session(state, id, epoch),
+         true <- is_binary(directory) and Path.type(directory) == :absolute and is_map(settings) do
+      scoped = Map.put(session, :pickup, {directory, settings})
+      {:reply, :ok, put_in(state.sessions[id], scoped)}
+    else
+      _ -> {:reply, {:error, :invalid_session}, state}
+    end
+  end
+
+  def handle_call({:pickup, principal, audience, role, selected}, _from, state) do
+    state = expire(state)
+
+    result =
+      with {:ok, subject, _} <- identity(principal),
+           true <-
+             valid_id?(audience) and valid_id?(role) and (is_nil(selected) or valid_id?(selected)) do
+        matches =
+          for {id, %{audience: ^audience, pickup: {dir, settings}, epoch: epoch, seats: seats}} <-
+                state.sessions,
+              is_nil(selected) or id == selected,
+              %{subject: ^subject} = seat <- [Map.get(seats, role)],
+              do: {id, epoch, seat.used, dir, settings}
+
+        case matches do
+          [{id, epoch, used, dir, settings}] ->
+            with {:ok, bytes} <- File.read(Path.join(dir, role <> ".json")),
+                 {:ok,
+                  %{
+                    "session_id" => ^id,
+                    "epoch" => ^epoch,
+                    "role" => ^role,
+                    "game" => ^audience,
+                    "participant_id" => ^subject
+                  } = invite} <- Jason.decode(bytes) do
+              invite = if used, do: Map.put(invite, "ticket", ""), else: invite
+              {:ok, %{invite: invite, settings: settings, claimed: used}}
+            else
+              _ -> {:error, :unavailable}
+            end
+
+          [] ->
+            {:error, :unavailable}
+
+          _ ->
+            {:error, :choose_session}
+        end
+      else
+        _ -> {:error, :unavailable}
+      end
+
+    {:reply, result, state}
+  end
 
   def handle_call({:claim, identity, id, audience, role, epoch, credential}, {pid, _}, state) do
     state = expire(state)

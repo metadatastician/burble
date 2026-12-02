@@ -4,6 +4,64 @@ defmodule Burble.Sessions.AdmissionTest do
   use ExUnit.Case, async: false
   alias Burble.Sessions.Admission
 
+  @tag :tmp_dir
+  test "paired pickup follows the current certificate, seat, consumption and epoch", %{
+    id: id,
+    identity: principal,
+    tmp_dir: directory
+  } do
+    roster = %{"editor" => principal.subject, "reader" => "reader_cert"}
+
+    register = fn session ->
+      {:ok, p} = Admission.create(session, "review", roster)
+      path = Path.join(directory, session)
+      File.mkdir!(path)
+
+      for {role, grant} <- p.grants do
+        fields =
+          Map.merge(grant, %{session_id: session, epoch: p.epoch, game: "review", role: role})
+
+        File.write!(Path.join(path, role <> ".json"), Jason.encode!(fields))
+      end
+
+      :ok = Admission.enable_pickup(session, p.epoch, path, %{"seed" => 165})
+      p
+    end
+
+    p = register.(id)
+
+    {:ok, %{invite: invite, settings: %{"seed" => 165}, claimed: false}} =
+      Admission.pickup(principal, "review", "editor")
+
+    assert invite["ticket"] == p.grants["editor"].ticket
+    assert {:error, :unavailable} = Admission.pickup(principal, "review", "reader")
+
+    assert {:error, :unavailable} =
+             Admission.pickup(%{principal | expires_at: 0}, "review", "editor")
+
+    assert {:error, :unavailable} = Admission.pickup(principal, "other", "editor")
+
+    {:ok, _, _} =
+      Admission.claim(principal, id, "review", "editor", p.epoch, {:ticket, invite["ticket"]})
+
+    assert {:ok, %{claimed: true, invite: %{"ticket" => ""}}} =
+             Admission.pickup(principal, "review", "editor")
+
+    second = id <> "-second"
+    on_exit(fn -> Admission.close(second) end)
+    p2 = register.(second)
+    assert {:error, :choose_session} = Admission.pickup(principal, "review", "editor")
+
+    assert {:ok, %{invite: %{"session_id" => ^second, "epoch" => epoch2}}} =
+             Admission.pickup(principal, "review", "editor", second)
+
+    assert epoch2 == p2.epoch
+    {:ok, _} = Admission.rotate(id)
+    assert {:error, :unavailable} = Admission.pickup(principal, "review", "editor", id)
+    :ok = Admission.close(second)
+    assert {:error, :unavailable} = Admission.pickup(principal, "review", "editor")
+  end
+
   setup do
     id = "generic-#{System.unique_integer([:positive])}"
     on_exit(fn -> Admission.close(id) end)
