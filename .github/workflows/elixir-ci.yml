@@ -92,11 +92,11 @@ jobs:
         run: just test-server
       - name: Run Rust client tests
         working-directory: ${{ github.workspace }}
-        run: cargo test --manifest-path client/rust/Cargo.toml
+        run: cargo test --locked --all-features --manifest-path client/rust/Cargo.toml
       - name: Real two-client WebSocket admission conformance
         working-directory: ${{ github.workspace }}
         run: cargo run --locked --manifest-path client/rust/Cargo.toml --example admission_conformance
-      - name: Production private-game TLS conformance
+      - name: Production private-game TLS and 0.8 journal recovery
         working-directory: ${{ github.workspace }}
         run: bash scripts/private-game-check.sh
       - name: Bebop codegen gate (generator must run; drift reported)

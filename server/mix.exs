@@ -154,6 +154,7 @@ defmodule Burble.MixProject do
   defp deps do
     [
       # Web framework
+      {:msgpax, "~> 2.4"},
       {:phoenix, "~> 1.7"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_view, "~> 1.0"},

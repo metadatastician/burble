@@ -1,0 +1,97 @@
+= ADR-0019. Private, single-host 0.8 session journal
+
+The private host can run one certificate-bound session on a local filesystem.
+Operators opt in with `BURBLE_GAME_JOURNAL_DIR`. The two text profiles documented
+in ADR-0018 retain their existing formats. A client chooses the endpoint
+independently, matches it to its invitation, and verifies the entire negotiated
+profile before using the journal. Unknown protocols, formats and tiers fail closed.
+
+== Wire and authority
+
+The production listener checks the server name, certificate chain, client
+certificate and role-scoped ticket. A returning participant uses a rotating
+rejoin credential. The admission authority checks the calling channel PID,
+role, certificate, expiry, epoch and writer lease before executing each journal
+operation in order. The journal binds the session, audience and complete roster
+to one database. The redb file lock excludes a second process. Recovery issues
+new tickets and a new random epoch, increments the revision and preserves the
+original certificate-bound positions. This tier serves one host and one database.
+Replication and federation require separate protocols.
+
+The private `/session/websocket` endpoint negotiates Phoenix V2,
+protocol `0.8`, format `msgpack-v1`, tier `private-journal-v1`, session ID,
+epoch, roster revision and capacity. Admission and receipt controls are JSON.
+The `append` push is a binary Phoenix frame whose MessagePack map contains
+`writer_seq`, `event` and an application payload map. A replay uses a binary
+Phoenix reply with the stored bytes, writer, sequence, SHA-256, journal offset
+and recipient cursor. Registered games supply command permissions through their
+profile. Other audiences can use signed-in seats with their own role names
+and event `message` with a `type` string. The application owns the meaning of
+its messages, simulation clock, checkpoints and decision to attest application.
+
+[cols="1,2,3",options="header"]
+|===
+|Evidence |Issuer |Observation required
+|Accepted |Burble admission |The authenticated participant exclusively claimed this seat in the negotiated epoch.
+|Durable |Session journal |The bytes, sender index, recipient indexes and positions committed atomically. An exact duplicate returns its original offset and committing epoch.
+|Delivered |Recipient |Its current certified connection explicitly acknowledges the next contiguous cursor and matching offset.
+|Applied |Recipient application |The application explicitly acknowledges an already delivered record. This records the participant's assertion. Burble cannot independently verify the application state.
+|===
+
+A writer may query `receipt_status` for one of its own offsets and a named peer.
+Each returned attestation retains its recipient identity and original epoch.
+An absent attestation is returned as null. Transport acknowledgements and retries
+have no effect on these two fields. `next(after)` can read any retained inbound
+record, even after it was acknowledged. A writer retries uncertain appends with
+the same sequence and identical MessagePack bytes. A different body at that
+sequence, a skipped sequence, a fenced writer or an out-of-scope recipient fails.
+
+== Bounds and operation
+
+Each encoded record is at most 32,768 bytes. A peer can have 1,024 undelivered
+records. Writes beyond that limit return `backpressure` until the peer drains
+its inbox. The journal retains up to 262,144 records and 64 MiB of encoded
+application data. At either bound it returns `session_full`. Those are logical
+payload limits. Reserve additional disk space for indexes, receipts, and redb
+pages. The maximum private session frame is 65,536 bytes. The text endpoint's
+16,384-byte WebSocket ceiling is independent. A failed storage operation has
+an uncertain outcome. The authority stops or returns an error and issues no
+durable receipt. Consult the recovered journal with the original writer sequence.
+
+== Storage comparison
+
+`bash scripts/session-journal-bench.sh` runs each candidate in separate writer
+and reader processes. Each trial commits and synchronizes 256 independent 1 KiB
+records. The writer exits without running normal cleanup. The reader reopens
+the file and checks every byte. Times below are microseconds from three runs
+on one Linux workspace filesystem, using Rust 1.97.1 and OTP 28.3.1.
+Set `TMPDIR` to an existing private directory on the filesystem being evaluated.
+A memory-backed temporary directory measures different storage behavior.
+
+[cols="2,2,2",options="header"]
+|===
+|Engine |Write and sync |Reopen and verify
+|redb 5.0.0 |140979, 290410, 167636 |2068, 3806, 4016
+|OTP disk_log |286754, 267262, 292643 |22162, 20991, 16154
+|===
+
+redb provides an exclusive OS file lock and atomic multi-key transactions with
+immediate durability. The storage port runs out of the BEAM process and implements
+the `JournalBackend` contract. The measurements cover process failure on this
+filesystem. Power loss, network filesystems and multi-host failover require
+their own validation.
+
+== Executable evidence
+
+[cols="2,3",options="header"]
+|===
+|Command |What the gate checks
+| `bash scripts/private-game-check.sh` |Production mTLS and distinct identities, simultaneous claims, unsupported negotiation, 20 KiB binary exchange, a lost acknowledgement, duplicate and conflicting retry, independent reader receipts, exclusive file ownership, SIGKILL and replay, roster/epoch fencing, queue saturation and a second non-game consumer.
+| `cargo run --locked --manifest-path client/rust/Cargo.toml --example admission_conformance` |Real Phoenix text compatibility, the old 16 KiB frame limit, guest refusal, duplicate seat, rejoin and previous-epoch rejection.
+| `cd server && mix test --no-start test/burble/sessions` |Lease scope, rejected operations and uncertain storage failures immediately before or after a simulated commit. A retry in a fresh epoch leaves exactly one entry.
+|===
+
+The Y-5/Y-6/Y-8 choreography results concern their formal models. Runtime
+claims above are exercised by the listed implementations. GSA, Groove,
+Residual Evidence and Invariant Path are optional consumers or verification
+profiles. They are outside the private host's startup path.

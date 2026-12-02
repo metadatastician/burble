@@ -44,10 +44,48 @@ the same certificate name. When SSH supplies the route, forward only this mutual
 TLS listener and preserve the endpoint name used for certificate verification.
 The fixed-secret test relay is confined to one computer.
 
+== Opt in to the 0.8 journal
+
+Use a local filesystem with enough free space and Rust 1.90 or later for
+the storage port. Keep the two player certificates and the host TLS configuration
+from the setup above. Choose an empty operator-only directory.
+
+[source,sh]
+----
+mkdir -m 700 /run/game/journal
+export BURBLE_GAME_JOURNAL_DIR=/run/game/journal
+bash scripts/private-game-host.sh prepare
+bash scripts/private-game-host.sh serve /run/game/invites-first mission idaptik \
+  infiltrator=/run/game/alice-public.pem hacker=/run/game/bob-public.pem
+----
+
+The 0.8 clients use the independently configured
+`wss://game.example.internal:4443/session/websocket` endpoint. For storage
+across a machine reboot, place the journal and certificates on a persistent
+local volume. A 0.8 session can also use an unregistered application audience
+with an operator-assigned roster, for example `review editor=CERT reader=CERT`.
+Such clients send `message` records with an application `type` field.
+
+After the host process stops, recover the original session with the same
+audience, certificate roster, TLS configuration and journal directory. Use a
+fresh directory for the invitations.
+
+[source,sh]
+----
+bash scripts/private-game-host.sh resume /run/game/invites-recovered mission idaptik \
+  infiltrator=/run/game/alice-public.pem hacker=/run/game/bob-public.pem
+----
+
+Every seat needs the newly issued invitation. The journal retains messages
+and recipient attestations. Each application chooses how to recover its state.
+For a fresh IDApTIK mission, start the host with a new journal directory.
+For private JSON mode, unset `BURBLE_GAME_JOURNAL_DIR` before starting the host.
+The expected path for that profile is `/voice/websocket`.
+
 == Evidence
 
-Run `bash scripts/private-game-check.sh` for a production-profile test with an
-ephemeral CA. Two independent TLS connections exercise exclusive seats, wrong
-credentials, command delivery, rejoin and fencing. The relay issues ephemeral
-acceptance receipts. The application owns tick order and applied-state evidence.
-Burble #254 tracks binary negotiation and durable recovery.
+Run `bash scripts/private-game-check.sh` to exercise both private production
+profiles, two independent mTLS clients, loss of a durable acknowledgement,
+forced host termination, replay, and recipient-issued evidence. Limits,
+benchmark results and claim-specific tests are in
+link:../decisions/0019-private-session-journal.adoc[ADR-0019].

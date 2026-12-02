@@ -8,7 +8,7 @@ defmodule Mix.Tasks.Burble.PrivateGame do
   stay on the clients. The output directory must be new and its parent private.
   """
   use Mix.Task
-  alias Burble.Sessions.Admission
+  alias Burble.Sessions.{Admission, SessionJournal}
 
   @impl true
   def run([directory, session, audience | assignments]) do
@@ -16,7 +16,7 @@ defmodule Mix.Tasks.Burble.PrivateGame do
       do: Mix.raise("set MIX_ENV=prod and BURBLE_PROFILE=private-game")
 
     Mix.Task.run("app.start")
-    {:ok, profile} = Burble.Games.fetch(audience)
+    journal? = Application.get_env(:burble, :game_session_mode) == :journal
 
     roster =
       Map.new(assignments, fn assignment ->
@@ -25,9 +25,19 @@ defmodule Mix.Tasks.Burble.PrivateGame do
         {role, :crypto.hash(:sha256, der) |> Base.encode16(case: :lower)}
       end)
 
-    unless map_size(roster) == length(assignments) and
-             Enum.sort(Map.keys(roster)) == Enum.sort(profile.roles()),
-           do: Mix.raise("the roster must assign exactly one certificate to each game role")
+    unless map_size(roster) == length(assignments), do: Mix.raise("duplicate seat assignment")
+
+    case Burble.Games.fetch(audience) do
+      {:ok, profile} ->
+        unless Enum.sort(Map.keys(roster)) == Enum.sort(profile.roles()),
+          do: Mix.raise("the roster must assign exactly one certificate to each game role")
+
+      :error when journal? ->
+        :ok
+
+      :error ->
+        Mix.raise("the text game host requires a registered game profile")
+    end
 
     # Never reuse an existing directory or print a ticket. A failed provision
     # shuts the one-shot host down; a restart produces a fresh epoch.
@@ -43,13 +53,33 @@ defmodule Mix.Tasks.Burble.PrivateGame do
     monitor = Process.monitor(Process.whereis(Admission))
     {:ok, provision} = Admission.create(session, audience, roster, ttl_seconds: ttl)
 
+    {protocol, path, negotiated} =
+      if journal? do
+        recover = System.get_env("BURBLE_GAME_RECOVER") == "1"
+
+        case SessionJournal.activate(session, audience, roster, provision.epoch, recover) do
+          {:ok, revision} ->
+            {"0.8", "/session/websocket",
+             %{
+               roster_revision: revision,
+               capacity: map_size(roster),
+               binary_format: "msgpack-v1",
+               tier: "private-journal-v1"
+             }}
+
+          {:error, reason} ->
+            Mix.raise("cannot activate the session journal: #{reason}")
+        end
+      else
+        {"admission-v1", "/voice/websocket", %{}}
+      end
+
     endpoint =
-      String.replace_prefix(BurbleWeb.PrivateGameEndpoint.url(), "https://", "wss://") <>
-        "/voice/websocket"
+      String.replace_prefix(BurbleWeb.PrivateGameEndpoint.url(), "https://", "wss://") <> path
 
     for {role, grant} <- provision.grants do
       invite = %{
-        protocol: provision.protocol,
+        protocol: protocol,
         endpoint: endpoint,
         session_id: session,
         game: audience,
@@ -61,7 +91,7 @@ defmodule Mix.Tasks.Burble.PrivateGame do
       }
 
       path = Path.join(directory, role <> ".json")
-      File.write!(path, Jason.encode!(invite), [:exclusive])
+      File.write!(path, Jason.encode!(Map.merge(invite, negotiated)), [:exclusive])
       File.chmod!(path, 0o600)
     end
 

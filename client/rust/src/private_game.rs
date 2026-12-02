@@ -20,8 +20,16 @@ pub struct Invite {
     pub role: String,
     pub epoch: String,
     pub participant_id: String,
-    protocol: String,
-    ticket: String,
+    pub protocol: String,
+    #[serde(default)]
+    pub roster_revision: Option<u64>,
+    #[serde(default)]
+    pub capacity: Option<u64>,
+    #[serde(default)]
+    pub binary_format: Option<String>,
+    #[serde(default)]
+    pub tier: Option<String>,
+    pub(crate) ticket: String,
 }
 
 /// A live seat's rotating credential. The sequence belongs to the relay,
@@ -46,18 +54,22 @@ impl Invite {
         key: &[u8],
     ) -> Result<WebSocketTransport, Error> {
         let mut url = Url::parse(expected_endpoint)?;
-        if self.protocol != PROTOCOL
-            || url != Url::parse(&self.endpoint)?
+        let path = match self.protocol.as_str() {
+            PROTOCOL => "/voice/websocket",
+            crate::session::PROTOCOL => "/session/websocket",
+            _ => return Err(invalid("unsupported private session protocol")),
+        };
+        if url != Url::parse(&self.endpoint)?
             || url.scheme() != "wss"
             || url.host().is_none()
             || !url.username().is_empty()
             || url.password().is_some()
             || url.query().is_some()
             || url.fragment().is_some()
-            || url.path() != "/voice/websocket"
+            || url.path() != path
         {
             return Err(invalid(
-                "expected the configured private WSS game endpoint and admission-v1",
+                "expected the configured private WSS game endpoint and negotiated protocol",
             ));
         }
         let mut roots = rustls::RootCertStore::empty();
