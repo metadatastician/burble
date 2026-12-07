@@ -4,46 +4,36 @@
 # Burble Web Client — ReScript/AffineScript SPA served by nginx (Chainguard).
 #
 # Multi-stage build:
-#   Stage 1 (build): Deno + ReScript + Vite → static assets in dist/
+#   Stage 1 (build): Bun + ReScript + Bun's bundler → static assets in dist/
 #   Stage 2 (runtime): Chainguard nginx serving the built SPA.
 #
 # Build:  podman build -t burble-web:latest -f containers/Containerfile.web .
 # Run:    podman run --rm -p 8080:80 burble-web:latest
 #
-# Toolchain: Deno only. Node.js and npm are banned by hyperpolymath policy.
-# The rescript compiler and vite are pulled via Deno's npm: specifier support
-# (--node-modules-dir=auto) as declared in deno.json tasks.
+# Toolchain: Bun only, matching client/web/package.json and bun.lock.
+# npm, yarn and pnpm are banned by project policy (see CLAUDE.md).
 
 # =============================================================================
-# Stage 1: Build — Deno → ReScript → Vite → dist/
+# Stage 1: Build — Bun → ReScript → bun build → dist/
 # =============================================================================
 FROM cgr.dev/chainguard/wolfi-base:latest AS build
 
-RUN apk add --no-cache deno
+RUN apk add --no-cache bun
 
 WORKDIR /build
+
+# Install dependencies from the lockfile alone first, so this layer is reused
+# until package.json or bun.lock changes. --frozen-lockfile fails the build
+# instead of silently re-resolving if the two disagree.
+COPY client/web/package.json client/web/bun.lock ./
+RUN bun install --frozen-lockfile
+
 COPY client/web/ ./
 
-# Cache Deno dependencies (npm: specifiers) before the build steps so that
-# the dependency layer can be reused without rerunning the full compile.
-RUN deno install --node-modules-dir=auto --entrypoint src/Main.res.mjs 2>/dev/null || true
-
-# Step 1: Compile ReScript/AffineScript sources to ES modules (.res.mjs).
-# Equivalent to: npx rescript (via deno's npm compat layer).
-RUN deno task res:build
-
-# Step 2: Bundle with Vite for production (tree-shaking, minification, hashed assets).
-# Output lands in dist/ as declared in vite.config (default Vite convention).
-RUN deno run \
-      --node-modules-dir=auto \
-      --allow-read \
-      --allow-write \
-      --allow-env \
-      --allow-net \
-      --allow-sys \
-      --allow-ffi \
-      --allow-run \
-      npm:vite build
+# `bun run build` = rescript compile (.res → .res.mjs), then `bun build
+# ./index.html` with hashed chunks and assets under dist/assets/ — the layout
+# nginx.conf's long-lived /assets/ cache rule expects.
+RUN bun run build
 
 # =============================================================================
 # Stage 2: Runtime — Chainguard nginx
