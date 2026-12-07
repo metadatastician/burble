@@ -245,11 +245,11 @@ let generatePinkNoiseBuffer = (ctx: {..}): {..} => {
   let sampleRate: int = ctx["sampleRate"]
   let length = sampleRate * 2 // 2 seconds of noise, looped.
   let buffer = ctx["createBuffer"](1, length, sampleRate)
-  let data: array<float> = %raw(`Array.from(buffer.getChannelData(0))`)
+  let data: array<float> = %raw(`(buffer) => (Array.from(buffer.getChannelData(0)))`)(buffer)
 
   // Voss-McCartney pink noise approximation.
   // Uses 3 octave bands summed together.
-  let _: unit = %raw(`(() => {
+  let _: unit = %raw(`(buffer, length) => {
     let b0 = 0, b1 = 0, b2 = 0;
     const output = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
@@ -259,7 +259,7 @@ let generatePinkNoiseBuffer = (ctx: {..}): {..} => {
       b2 = 0.57000 * b2 + white * 1.0526913;
       output[i] = (b0 + b1 + b2 + white * 0.1848) * 0.05;
     }
-  })()`)
+  }`)(buffer, length)
   ignore(data)
 
   buffer
@@ -300,7 +300,7 @@ let startComfortNoise = (state: pipelineState): unit => {
 let stopComfortNoise = (state: pipelineState): unit => {
   switch state.comfortNoiseSource {
   | Some(source) =>
-    let _: unit = %raw(`(() => { try { source.stop(); } catch(e) {} })()`)
+    let _: unit = %raw(`(source) => { try { source.stop(); } catch(e) {} }`)(source)
     ignore(source)
   | None => ()
   }
@@ -320,7 +320,7 @@ let computeVadLevelDb = (state: pipelineState): float => {
   switch state.analyser {
   | Some(analyser) =>
     // Read frequency data and compute RMS.
-    let rms: float = %raw(`(() => {
+    let rms: float = %raw(`(analyser) => {
       const data = new Uint8Array(analyser.frequencyBinCount);
       analyser.getByteFrequencyData(data);
       let sum = 0;
@@ -331,7 +331,7 @@ let computeVadLevelDb = (state: pipelineState): float => {
       const rms = Math.sqrt(sum / data.length);
       // Convert to dB. Clamp to avoid -Infinity.
       return rms > 0 ? 20 * Math.log10(rms) : -100;
-    })()`)
+    }`)(analyser)
     rms
   | None => -100.0
   }
@@ -852,7 +852,7 @@ and startUpdateLoop = (state: pipelineState): unit => {
     switch state.rootElement {
     | Some(root) =>
       // ── Update mode button label ──
-      let modeBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="mode-btn"]'))`)
+      let modeBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="mode-btn"]')))`)(root)
       modeBtns->Array.forEach(btn => {
         let text = if state.pttEnabled { "PTT" } else { "VAD" }
         btn["textContent"] = text
@@ -867,7 +867,7 @@ and startUpdateLoop = (state: pipelineState): unit => {
       })
 
       // ── Update TX badge visibility (PTT mode, key held) ──
-      let txBadges: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="tx-badge"]'))`)
+      let txBadges: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="tx-badge"]')))`)(root)
       txBadges->Array.forEach(badge => {
         badge["style"]["display"] = if state.pttEnabled && state.pttActive {
           "inline-block"
@@ -877,7 +877,7 @@ and startUpdateLoop = (state: pipelineState): unit => {
       })
 
       // ── Update VAD badge visibility (VAD mode, speech detected) ──
-      let vadBadges: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="vad-badge"]'))`)
+      let vadBadges: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="vad-badge"]')))`)(root)
       vadBadges->Array.forEach(badge => {
         badge["style"]["display"] = if state.vadEnabled && state.vadSpeaking {
           "inline-block"
@@ -887,13 +887,13 @@ and startUpdateLoop = (state: pipelineState): unit => {
       })
 
       // ── Update noise suppression button label ──
-      let nsBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="ns-btn"]'))`)
+      let nsBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="ns-btn"]')))`)(root)
       nsBtns->Array.forEach(btn => {
         btn["textContent"] = noiseSuppressionLabel(state.noiseSuppression)
       })
 
       // ── Update noise suppression indicator ──
-      let nsInds: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="ns-indicator"]'))`)
+      let nsInds: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="ns-indicator"]')))`)(root)
       nsInds->Array.forEach(ind => {
         ind["style"]["display"] = if state.noiseSuppression != Off {
           "inline-block"
@@ -903,7 +903,7 @@ and startUpdateLoop = (state: pipelineState): unit => {
       })
 
       // ── Update comfort noise button label ──
-      let cnBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="cn-btn"]'))`)
+      let cnBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="cn-btn"]')))`)(root)
       cnBtns->Array.forEach(btn => {
         btn["textContent"] = if state.comfortNoiseEnabled { "CN: On" } else { "CN: Off" }
         if state.comfortNoiseEnabled {
@@ -916,7 +916,7 @@ and startUpdateLoop = (state: pipelineState): unit => {
       })
 
       // ── Update AGC gain indicator ──
-      let gainFills: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="agc-fill"]'))`)
+      let gainFills: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="agc-fill"]')))`)(root)
       gainFills->Array.forEach(fill => {
         // Read gain reduction from compressor if available.
         let reduction = switch state.compressorNode {
@@ -930,7 +930,7 @@ and startUpdateLoop = (state: pipelineState): unit => {
       })
 
       // ── Update PTT key label visibility ──
-      let pttLabels: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="ptt-key-label"]'))`)
+      let pttLabels: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="ptt-key-label"]')))`)(root)
       pttLabels->Array.forEach(label => {
         label["style"]["display"] = if state.pttEnabled { "inline" } else { "none" }
         label["textContent"] = `PTT Key: ${state.pttKey}`
@@ -971,7 +971,7 @@ let setVadThreshold = (state: pipelineState, thresholdDb: float): unit => {
   switch state.engine {
   | Some(eng) =>
     // Convert dB to linear for the engine's VAD threshold (0.0-1.0).
-    let linear: float = %raw(`Math.pow(10, thresholdDb / 20)`)
+    let linear: float = %raw(`(thresholdDb) => (Math.pow(10, thresholdDb / 20))`)(thresholdDb)
     VoiceEngine.setVadThreshold(eng, linear)
   | None => ()
   }
@@ -1023,13 +1023,13 @@ let destroy = (state: pipelineState): unit => {
   // Disconnect audio nodes.
   switch state.compressorNode {
   | Some(comp) =>
-    let _: unit = %raw(`(() => { try { comp.disconnect(); } catch(e) {} })()`)
+    let _: unit = %raw(`(comp) => { try { comp.disconnect(); } catch(e) {} }`)(comp)
     ignore(comp)
   | None => ()
   }
   switch state.gainNode {
   | Some(gain) =>
-    let _: unit = %raw(`(() => { try { gain.disconnect(); } catch(e) {} })()`)
+    let _: unit = %raw(`(gain) => { try { gain.disconnect(); } catch(e) {} }`)(gain)
     ignore(gain)
   | None => ()
   }
@@ -1042,9 +1042,9 @@ let destroy = (state: pipelineState): unit => {
   switch state.rootElement {
   | Some(root) =>
     let parent: Nullable.t<{..}> = root["parentNode"]
-    let isNull: bool = %raw(`parent === null`)
+    let isNull: bool = %raw(`(parent) => (parent === null)`)(parent)
     if !isNull {
-      let p: {..} = %raw(`parent`)
+      let p: {..} = %raw(`(parent) => (parent)`)(parent)
       p["removeChild"](root)
     }
   | None => ()

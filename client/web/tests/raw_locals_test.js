@@ -21,7 +21,7 @@ test("raw_locals: detector accepts a closed raw function given its values as arg
   assert.deepStrictEqual(findViolations(good), []);
 });
 
-test("raw_locals: no %raw block in client/web/src or client/lib/src names a ReScript binding", () => {
+test("raw_locals: no %raw block in client/web/src or client/lib/src (.res or .affine) names a ReScript binding", () => {
   const problems = [];
   for (const root of roots) {
     for (const file of resFiles(root)) {
