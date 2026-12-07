@@ -12,9 +12,10 @@
 // The rule: a `%raw` block is a closed JavaScript term. Values go in as function
 // arguments — `let f: (a, b) => unit = %raw(`(a, b) => ...`)` then `f(x, y)` —
 // never by name. This test enforces the rule statically over every `.res` file
-// in client/web/src and client/lib/src (see raw_locals_test.js): any identifier the raw JS uses that is
-// not bound inside the raw block itself, and that is also a `let` name in the
-// surrounding ReScript file, is reported.
+// in client/web/src and client/lib/src, and over their `.affine` migration
+// copies, which carry the same `%raw` blocks (see raw_locals_test.js). Any
+// identifier the raw JS uses that is not bound inside the raw block itself,
+// and that is also a `let` name in the surrounding file, is reported.
 
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -27,7 +28,7 @@ export function resFiles(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) out.push(...resFiles(p));
-    else if (name.endsWith(".res")) out.push(p);
+    else if (name.endsWith(".res") || name.endsWith(".affine")) out.push(p);
   }
   return out;
 }

@@ -10,7 +10,7 @@ subject=burble-otp-canary-linux-amd64.tar.gz
 [[ "$source_commit" =~ ^[0-9a-f]{40}$ && "$run_id" =~ ^[1-9][0-9]*$ && "$artifact_id" =~ ^[1-9][0-9]*$ ]]
 source_ref=refs/heads/canary/burble-otp-signing
 signer=hyperpolymath/proven-cicd-and-workflows/.github/workflows/burble-otp-signing-canary.yml
-signer_commit=d72bdb8b9d261ea2ba914e139ac0e7946840415a
+signer_commit=98dbca5e6ddc074a4a59c31e588b3515dc28c997
 predicate_type=https://github.com/metadatastician/burble/attestations/otp-canary/v1
 digest=$(sha256sum < "$archive")
 gh attestation verify "$archive" --bundle "$bundle" --repo metadatastician/burble \

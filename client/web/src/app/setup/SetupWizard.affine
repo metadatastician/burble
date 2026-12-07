@@ -249,7 +249,7 @@ let prevStep = (s: step): option<step> =>
 /// Returns true if the user has already gone through the wizard.
 let isSetupComplete = (): bool => {
   let value: Nullable.t<string> = localStorage["getItem"](storageKey)
-  let isNull: bool = %raw(`value === null`)
+  let isNull: bool = %raw(`(value) => (value === null)`)(value)
   !isNull
 }
 
@@ -264,6 +264,16 @@ let markSetupComplete = (): unit => {
 
 external castToJsObj: {..} => jsObj = "%identity"
 external castFromJsObj: jsObj => {..} = "%identity"
+
+/// Move every child of `from` into `to`, in order.
+///
+/// `%raw` code takes its inputs as arguments and never names ReScript locals:
+/// the compiler is free to rename or drop a `let`, and did drop `stepper`,
+/// which made the wizard throw `stepper is not defined` on load.
+/// tests/raw_locals_test.js enforces this rule across the client.
+let moveChildren: ({..}, {..}) => unit = %raw(`(from, to) => {
+  while (from.firstChild) to.appendChild(from.firstChild);
+}`)
 
 /// Request audio permission and enumerate available devices.
 /// Populates inputDevices and outputDevices arrays.
@@ -317,15 +327,15 @@ let rec enumerateDevices = async (wizard: t): unit => {
 
     // Restore previous selections from localStorage.
     let savedInput: Nullable.t<string> = localStorage["getItem"](inputDeviceKey)
-    let savedInputNull: bool = %raw(`savedInput === null`)
+    let savedInputNull: bool = %raw(`(savedInput) => (savedInput === null)`)(savedInput)
     if !savedInputNull {
-      let si: string = %raw(`savedInput`)
+      let si: string = %raw(`(savedInput) => (savedInput)`)(savedInput)
       wizard.selectedInputId = si
     }
     let savedOutput: Nullable.t<string> = localStorage["getItem"](outputDeviceKey)
-    let savedOutputNull: bool = %raw(`savedOutput === null`)
+    let savedOutputNull: bool = %raw(`(savedOutput) => (savedOutput === null)`)(savedOutput)
     if !savedOutputNull {
-      let so: string = %raw(`savedOutput`)
+      let so: string = %raw(`(savedOutput) => (savedOutput)`)(savedOutput)
       wizard.selectedOutputId = so
     }
 
@@ -353,11 +363,11 @@ and startMicTest = async (wizard: t): unit => {
   try {
     // Get a fresh stream from the selected device.
     let constraints: {..} = if wizard.selectedInputId != "" {
-      %raw(`({ audio: { deviceId: { exact: wizard.selectedInputId } } })`)
+      %raw(`(deviceId) => ({ audio: { deviceId: { exact: deviceId } } })`)(wizard.selectedInputId)
     } else {
       %raw(`({ audio: true })`)
     }
-    let stream: {..} = await %raw(`navigator.mediaDevices.getUserMedia(constraints)`)
+    let stream: {..} = await %raw(`(constraints) => (navigator.mediaDevices.getUserMedia(constraints))`)(constraints)
     wizard.testStream = Some(castToJsObj(stream))
 
     let ctx = makeAudioContext()
@@ -372,7 +382,7 @@ and startMicTest = async (wizard: t): unit => {
 
     // Poll audio level every 50ms.
     let intervalId = setInterval(() => {
-      let rms: float = %raw(`(() => {
+      let rms: float = %raw(`(analyser) => {
         const data = new Uint8Array(analyser.frequencyBinCount);
         analyser.getByteFrequencyData(data);
         let sum = 0;
@@ -380,7 +390,7 @@ and startMicTest = async (wizard: t): unit => {
           sum += data[i];
         }
         return sum / data.length / 255.0;
-      })()`)
+      }`)(analyser)
       wizard.micTestLevel = rms
       // Update the level meter in the DOM.
       updateMicLevelDom(wizard)
@@ -417,7 +427,7 @@ and stopMicTest = (wizard: t): unit => {
   // Close AudioContext.
   switch wizard.audioContext {
   | Some(ctx) =>
-    let _: unit = %raw(`(() => { try { ctx.close(); } catch(e) {} })()`)
+    let _: unit = %raw(`(ctx) => { try { ctx.close(); } catch(e) {} }`)(ctx)
     ignore(ctx)
   | None => ()
   }
@@ -430,7 +440,7 @@ and stopMicTest = (wizard: t): unit => {
 and updateMicLevelDom = (wizard: t): unit => {
   switch wizard.rootElement {
   | Some(root) =>
-    let fills: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="mic-level-fill"]'))`)
+    let fills: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="mic-level-fill"]')))`)(root)
     fills->Array.forEach(fill => {
       let pct = Float.toString(wizard.micTestLevel *. 100.0)
       fill["style"]["width"] = `${pct}%`
@@ -481,15 +491,14 @@ and playTestTone = (wizard: t): unit => {
   wizard.oscillator = Some(castToJsObj(oscillator))
   wizard.speakerTestPlaying = true
 
-  let stopAt = Float.toString(testToneDuration)
   // Auto-stop after the test duration.
-  let _: unit = %raw(`((stopAt) => {
-    oscillator.stop(ctx.currentTime + parseFloat(stopAt));
+  let _: unit = %raw(`(wizard, oscillator, ctx, seconds) => {
+    oscillator.stop(ctx.currentTime + seconds);
     oscillator.onended = () => {
       wizard.speakerTestPlaying = false;
       wizard.oscillator = undefined;
     };
-  })(stopAt)`)
+  }`)(wizard, oscillator, ctxObj, testToneDuration)
   ignore(oscillator)
 }
 
@@ -497,7 +506,7 @@ and playTestTone = (wizard: t): unit => {
 and stopTestTone = (wizard: t): unit => {
   switch wizard.oscillator {
   | Some(osc) =>
-    let _: unit = %raw(`(() => { try { osc.stop(); } catch(e) {} })()`)
+    let _: unit = %raw(`(osc) => { try { osc.stop(); } catch(e) {} }`)(osc)
     ignore(osc)
   | None => ()
   }
@@ -755,10 +764,7 @@ and buildWelcomeContent = (wizard: t): {..} => {
       ~onClick=() => {
         let _ = enumerateDevices(wizard)
         // Re-render after permission is resolved.
-        let _: unit = %raw(`(async () => {
-          await wizard.constructor ? undefined : undefined;
-          setTimeout(() => { updateStepContent(wizard); }, 500);
-        })()`)
+        setTimeout(() => updateStepContent(wizard), 500)->ignore
         // Attempt enumeration and update.
         ignore(enumerateDevices(wizard))
       },
@@ -879,7 +885,7 @@ and buildTestMicContent = (wizard: t): {..} => {
       ~onClick=() => {
         let _ = startMicTest(wizard)
         // Update DOM after a short delay for the async operation.
-        let _: unit = %raw(`setTimeout(() => { updateStepContent(wizard); }, 300)`)
+        setTimeout(() => updateStepContent(wizard), 300)->ignore
       },
     )
     ignore(content["appendChild"](startBtn))
@@ -927,11 +933,12 @@ and buildTestSpeakersContent = (wizard: t): {..} => {
       ~onClick=() => {
         playTestTone(wizard)
         updateStepContent(wizard)
-        let timeoutVal = Float.toString(testToneDuration *. 1000.0 +. 200.0)
         // Auto-refresh when tone ends.
-        let _: unit = %raw(`((timeoutVal) => {
-          setTimeout(() => { updateStepContent(wizard); }, parseFloat(timeoutVal));
-        })(timeoutVal)`)      },
+        setTimeout(
+          () => updateStepContent(wizard),
+          Float.toInt(testToneDuration *. 1000.0 +. 200.0),
+        )->ignore
+      },
     )
     ignore(content["appendChild"](playBtn))
 
@@ -1177,34 +1184,28 @@ and updateStepContent = (wizard: t): unit => {
   switch wizard.rootElement {
   | Some(root) =>
     // Update step title.
-    let titles: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="step-title"]'))`)
+    let titles: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="step-title"]')))`)(root)
     titles->Array.forEach(el => {
       el["textContent"] = stepTitle(wizard.currentStep)
     })
 
     // Rebuild stepper.
-    let stepperContainers: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="stepper"]'))`)
+    let stepperContainers: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="stepper"]')))`)(root)
     stepperContainers->Array.forEach(container => {
       container["innerHTML"] = ""
       let newStepper = makeStepper(stepToIndex(wizard.currentStep))
-      // Move children from newStepper to container.
-      let _: unit = %raw(`(() => {
-        while (newStepper.firstChild) {
-          container.appendChild(newStepper.firstChild);
-        }
-      })()`)
-      ignore(newStepper)
+      moveChildren(newStepper, container)
     })
 
     // Rebuild content area.
-    let contentAreas: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="step-content"]'))`)
+    let contentAreas: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="step-content"]')))`)(root)
     contentAreas->Array.forEach(area => {
       area["innerHTML"] = ""
       ignore(area["appendChild"](buildStepContent(wizard)))
     })
 
     // Update navigation button visibility and state.
-    let backBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="back-btn"]'))`)
+    let backBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="back-btn"]')))`)(root)
     backBtns->Array.forEach(btn => {
       btn["style"]["visibility"] = switch prevStep(wizard.currentStep) {
       | Some(_) => "visible"
@@ -1212,7 +1213,7 @@ and updateStepContent = (wizard: t): unit => {
       }
     })
 
-    let nextBtns: array<{..}> = %raw(`Array.from(root.querySelectorAll('[data-role="next-btn"]'))`)
+    let nextBtns: array<{..}> = %raw(`(root) => (Array.from(root.querySelectorAll('[data-role="next-btn"]')))`)(root)
     nextBtns->Array.forEach(btn => {
       switch nextStep(wizard.currentStep) {
       | Some(_) =>
@@ -1328,13 +1329,7 @@ and render = (wizard: t): {..} => {
   let stepperContainer = createElement("div")
   ignore(stepperContainer["setAttribute"]("data-role", "stepper"))
   let stepper = makeStepper(stepToIndex(wizard.currentStep))
-  // Copy children into the container.
-  let _: unit = %raw(`(() => {
-    while (stepper.firstChild) {
-      stepperContainer.appendChild(stepper.firstChild);
-    }
-  })()`)
-  ignore(stepper)
+  moveChildren(stepper, stepperContainer)
   ignore(card["appendChild"](stepperContainer))
 
   // ── Step title ──
@@ -1431,9 +1426,9 @@ and destroy = (wizard: t): unit => {
   | Some(root) =>
     let rootObj = castFromJsObj(root)
     let parent: Nullable.t<{..}> = rootObj["parentNode"]
-    let isNull: bool = %raw(`parent === null`)
+    let isNull: bool = %raw(`(parent) => (parent === null)`)(parent)
     if !isNull {
-      let p: {..} = %raw(`parent`)
+      let p: {..} = %raw(`(parent) => (parent)`)(parent)
       ignore(p["removeChild"](root))
     }
   | None => ()

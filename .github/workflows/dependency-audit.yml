@@ -25,5 +25,26 @@ jobs:
           toolchain: 1.97.1
       - name: Install versioned authoritative advisory checker
         run: cargo install --locked cargo-audit --version 0.22.2
-      - name: Audit the actual committed dependency graph
-        run: cargo audit --file client/rust/Cargo.lock
+      # Every committed Cargo.lock, found with `git ls-files` so a new Rust
+      # crate is covered without editing this list. Each one is audited
+      # before the job fails, so one red lockfile does not hide another.
+      # Finding none fails too: an empty list must not read as green.
+      - name: Audit every committed dependency graph
+        run: |
+          set -euo pipefail
+          mapfile -t locks < <(git ls-files -- '*Cargo.lock')
+          if [ "${#locks[@]}" -eq 0 ]; then
+            echo "::error::no committed Cargo.lock found; nothing was audited"
+            exit 1
+          fi
+          failed=0
+          for lock in "${locks[@]}"; do
+            echo "::group::cargo audit --file $lock"
+            if ! cargo audit --file "$lock"; then
+              echo "::error file=$lock::RustSec advisories in $lock"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          echo "audited ${#locks[@]} lockfile(s): ${locks[*]}"
+          exit "$failed"

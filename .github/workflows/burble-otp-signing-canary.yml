@@ -51,7 +51,7 @@ jobs:
       actions: read
       id-token: write
       attestations: write
-    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/burble-otp-signing-canary.yml@d72bdb8b9d261ea2ba914e139ac0e7946840415a
+    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/burble-otp-signing-canary.yml@98dbca5e6ddc074a4a59c31e588b3515dc28c997
     with:
       artifact-id: ${{ needs.build.outputs.artifact-id }}
   consume:
