@@ -258,31 +258,38 @@ let subscribeToMessages = (channel: PhoenixSocket.channel, state: chatState): un
 /// [links](url), and line breaks.
 ///
 /// This is intentionally simple — no full markdown parser, no XSS vectors.
-/// All HTML entities in the input are escaped first.
+/// All HTML special characters in the input, quotes included, are escaped
+/// first, and only http(s) URLs become links, so neither a link's text nor
+/// its URL can leave the attribute or run script.
+///
+/// `%re` takes a JavaScript regex literal as written: a backslash is a single
+/// `\`, never doubled.
 let renderMarkdown = (text: string): string => {
   // 1. Escape HTML entities.
   let escaped = text
     ->String.replaceAllRegExp(%re("/&/g"), "&amp;")
     ->String.replaceAllRegExp(%re("/</g"), "&lt;")
     ->String.replaceAllRegExp(%re("/>/g"), "&gt;")
+    ->String.replaceAllRegExp(%re("/\"/g"), "&quot;")
+    ->String.replaceAllRegExp(%re("/'/g"), "&#39;")
 
   // 2. Apply markdown patterns (order matters).
   escaped
     // Code blocks (triple backtick).
-    ->String.replaceAllRegExp(%re("/```([\\s\\S]*?)```/g"), "<pre><code>$1</code></pre>")
+    ->String.replaceAllRegExp(%re("/```([\s\S]*?)```/g"), "<pre><code>$1</code></pre>")
     // Inline code (single backtick).
     ->String.replaceAllRegExp(%re("/`([^`]+)`/g"), "<code>$1</code>")
     // Bold (**text**).
-    ->String.replaceAllRegExp(%re("/\\*\\*(.+?)\\*\\*/g"), "<strong>$1</strong>")
+    ->String.replaceAllRegExp(%re("/\*\*(.+?)\*\*/g"), "<strong>$1</strong>")
     // Italic (*text*).
-    ->String.replaceAllRegExp(%re("/\\*(.+?)\\*/g"), "<em>$1</em>")
-    // Links [text](url).
+    ->String.replaceAllRegExp(%re("/\*(.+?)\*/g"), "<em>$1</em>")
+    // Links [text](url), http(s) only.
     ->String.replaceAllRegExp(
-        %re("/\\[([^\\]]+)\\]\\(([^)]+)\\)/g"),
+        %re("/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g"),
         "<a href=\"$2\" target=\"_blank\" rel=\"noopener noreferrer\">$1</a>"
       )
     // Line breaks.
-    ->String.replaceAllRegExp(%re("/\\n/g"), "<br>")
+    ->String.replaceAllRegExp(%re("/\n/g"), "<br>")
 }
 
 // ---------------------------------------------------------------------------
