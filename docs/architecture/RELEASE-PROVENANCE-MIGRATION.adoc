@@ -84,6 +84,15 @@ The original policy passed before and after those checks. Both runs used the sam
 * https://github.com/hyperpolymath/proven-cicd-and-workflows/blob/d72bdb8b9d261ea2ba914e139ac0e7946840415a/.github/workflows/burble-otp-signing-canary.yml[Signer at the tested revision]
 
 This qualifies the branch-scoped interface for one Burble consumer.
+
+NOTE: On 7 December 2026 the signer pin moved from `d72bdb8b9d261ea2ba914e139ac0e7946840415a` to
+`98dbca5e6ddc074a4a59c31e588b3515dc28c997`. `d72bdb8` was the head of the proven-cicd-and-workflows PR
+that was squash-merged as `65f784164267378701677f97c89728e814e82690`, so it is not on that repository's
+`main`. The governance linter rejects that. The new revision is the latest on `main` touching the signer.
+It differs from the tested one in two ways. The run-path check compares `.path` with any `@ref` suffix
+removed. The attestation action is `actions/attest` v4.2.2 instead of v4.2.1.
+`scripts/verify-otp-canary.sh` now expects the new signer commit. The trial above ran at `d72bdb8` and
+has not been repeated at the new revision.
 The trial created no release or tag. External packager acceptance, production tag protection,
 build-provenance claims and verified publication of immutable release assets remain outstanding.
 The trial produced no legacy release signature for comparison.
