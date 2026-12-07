@@ -38,7 +38,10 @@ jobs:
       # column says "no comparable baseline".
       pull-requests: read
     uses: metadatastician/standards/.github/workflows/hypatia-scan-reusable.yml@64a9d9e8e0aa53388f097aa442235fbf291fef61
-    secrets: inherit
+    # Only the secret the reusable declares, not every repository secret
+    # (CWE-250; standards#1108 §6b). GITHUB_TOKEN reaches it implicitly.
+    secrets:
+      HYPATIA_SCAN_PAT: ${{ secrets.HYPATIA_SCAN_PAT }}
 
   verdict:
     name: Post the Hypatia verdict grid

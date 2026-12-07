@@ -19,4 +19,7 @@ permissions:
 jobs:
   governance:
     uses: metadatastician/standards/.github/workflows/governance-reusable.yml@64a9d9e8e0aa53388f097aa442235fbf291fef61
-    secrets: inherit
+    # Only the secret the reusable declares, not every repository secret
+    # (CWE-250; standards#1108 §6b). GITHUB_TOKEN reaches it implicitly.
+    secrets:
+      HYPATIA_SCAN_PAT: ${{ secrets.HYPATIA_SCAN_PAT }}
