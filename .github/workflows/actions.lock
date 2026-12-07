@@ -3,18 +3,18 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
-    '.github/workflows/burble-otp-signing-canary.yml':
-        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
-        - 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'
-        - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
-        - 'erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124'
-        - 'hyperpolymath/proven-cicd-and-workflows@d72bdb8b9d261ea2ba914e139ac0e7946840415a'
     '.github/workflows/affinescript-canary.yml':
         - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'ocaml/setup-ocaml@ff66428f72b64472e749b22e0ad4dded4b2ddca6'
     '.github/workflows/boj-build.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+    '.github/workflows/burble-otp-signing-canary.yml':
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'
+        - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
+        - 'erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124'
+        - 'hyperpolymath/proven-cicd-and-workflows@d72bdb8b9d261ea2ba914e139ac0e7946840415a'
     '.github/workflows/casket-pages.yml':
         - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
@@ -33,14 +33,14 @@ workflows:
         - 'dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8'
     '.github/workflows/dogfood-gate.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
-        - 'hyperpolymath/deed-ecosystem@1a090bb2f4588a51a682edc4c570472ced0e67d8'
-        - 'hyperpolymath/k9-ecosystem@bf7f5d53f6c3ce6258453e7f502b444b9fad7987'
+        - 'hyperpolymath/deed-ecosystem@3d7121b1c9df380e2776b61aa741b115de45fcaa'
+        - 'hyperpolymath/k9-ecosystem@e0a351067d23c8ee5740e76010bd50a9a502b72c'
     '.github/workflows/elixir-ci.yml':
         - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124'
         - 'mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29'
-        - 'taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83'
+        - 'taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960'
     '.github/workflows/governance.yml':
         - 'metadatastician/standards@64a9d9e8e0aa53388f097aa442235fbf291fef61'
     '.github/workflows/hypatia-scan.yml':
@@ -85,8 +85,7 @@ workflows:
         - 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'
         - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         - 'erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124'
-        - 'slsa-framework/slsa-github-generator@f7dd8c54c2067bafc12ca7a55595d5ee9b75204a'
-        - 'softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3'
+        - 'softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60'
     '.github/workflows/rhodibot.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
     '.github/workflows/scorecard.yml':
@@ -106,14 +105,6 @@ workflows:
     '.github/workflows/workflow-safety.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
 dependencies:
-    'hyperpolymath/proven-cicd-and-workflows@d72bdb8b9d261ea2ba914e139ac0e7946840415a':
-        ref: 'd72bdb8b9d261ea2ba914e139ac0e7946840415a'
-        commit: 'sha1-d72bdb8b9d261ea2ba914e139ac0e7946840415a'
-        owner_id: 6759885
-        repo_id: 1326697643
-        uses:
-            - 'actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d'
-            - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
     'actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8':
         ref: 'v4.2.2'
         commit: 'sha1-4d101475d8b20a2381f78447822ac1eab6504dd8'
@@ -151,11 +142,6 @@ dependencies:
         commit: 'sha1-9000827ccba6bdab643e8b6fd33ac0654aef8333'
         owner_id: 44036562
         repo_id: 192626254
-    'actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08':
-        ref: 'v4.6.0'
-        commit: 'sha1-65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08'
-        owner_id: 44036562
-        repo_id: 192625955
     'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f':
         ref: 'v7.0.0'
         commit: 'sha1-bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
@@ -223,14 +209,14 @@ dependencies:
         commit: 'sha1-0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d'
         owner_id: 75048950
         repo_id: 623796603
-    'hyperpolymath/deed-ecosystem@1a090bb2f4588a51a682edc4c570472ced0e67d8':
+    'hyperpolymath/deed-ecosystem@3d7121b1c9df380e2776b61aa741b115de45fcaa':
         ref: 'main'
-        commit: 'sha1-1a090bb2f4588a51a682edc4c570472ced0e67d8'
+        commit: 'sha1-3d7121b1c9df380e2776b61aa741b115de45fcaa'
         owner_id: 6759885
         repo_id: 1275649586
-    'hyperpolymath/k9-ecosystem@bf7f5d53f6c3ce6258453e7f502b444b9fad7987':
+    'hyperpolymath/k9-ecosystem@e0a351067d23c8ee5740e76010bd50a9a502b72c':
         ref: 'main'
-        commit: 'sha1-bf7f5d53f6c3ce6258453e7f502b444b9fad7987'
+        commit: 'sha1-e0a351067d23c8ee5740e76010bd50a9a502b72c'
         owner_id: 6759885
         repo_id: 1275650185
     'hyperpolymath/oikosbot@3fdad0c2b027f328e784ecf08caf62bf80a784c1':
@@ -238,6 +224,14 @@ dependencies:
         commit: 'sha1-3fdad0c2b027f328e784ecf08caf62bf80a784c1'
         owner_id: 6759885
         repo_id: 1274526902
+    'hyperpolymath/proven-cicd-and-workflows@d72bdb8b9d261ea2ba914e139ac0e7946840415a':
+        ref: 'd72bdb8b9d261ea2ba914e139ac0e7946840415a'
+        commit: 'sha1-d72bdb8b9d261ea2ba914e139ac0e7946840415a'
+        owner_id: 6759885
+        repo_id: 1326697643
+        uses:
+            - 'actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d'
+            - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
     'hyperpolymath/smtp-notify-action@e384daf6167a7a7567642d6a62060106244d2413':
         ref: 'v0.5.1'
         commit: 'sha1-e384daf6167a7a7567642d6a62060106244d2413'
@@ -283,26 +277,13 @@ dependencies:
         commit: 'sha1-28959ce8df70de7be546dd1250a005dd32156697'
         owner_id: 18365890
         repo_id: 220359305
-    'slsa-framework/slsa-github-generator@f7dd8c54c2067bafc12ca7a55595d5ee9b75204a':
-        ref: 'f7dd8c54c2067bafc12ca7a55595d5ee9b75204a'
-        commit: 'sha1-f7dd8c54c2067bafc12ca7a55595d5ee9b75204a'
-        owner_id: 80431187
-        repo_id: 475074978
-        uses:
-            - 'actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08'
-            - 'softprops/action-gh-release@c95fe1489396fe8a9eb87c0abf8aa5b2ef267fda'
-    'softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3':
-        ref: 'v3.0.4'
-        commit: 'sha1-8a0cd651e5b2365bd640854a3fa5dfc70e4875f3'
+    'softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60':
+        ref: 'v3.0.5'
+        commit: 'sha1-88b783939ccdbabad21b9a37510aed7fad5f2e60'
         owner_id: 2242
         repo_id: 204253808
-    'softprops/action-gh-release@c95fe1489396fe8a9eb87c0abf8aa5b2ef267fda':
-        ref: 'v2.2.1'
-        commit: 'sha1-c95fe1489396fe8a9eb87c0abf8aa5b2ef267fda'
-        owner_id: 2242
-        repo_id: 204253808
-    'taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83':
-        ref: 'v2.90.11'
-        commit: 'sha1-073e1fd0bc889c9aee68dbaaa927cde1b5653a83'
+    'taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960':
+        ref: 'v2.90.13'
+        commit: 'sha1-b581dad4aab2de49d9f6c9a8dfadeeef765c8960'
         owner_id: 43724913
         repo_id: 442947557
