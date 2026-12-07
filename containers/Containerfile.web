@@ -17,7 +17,7 @@
 # =============================================================================
 # Stage 1: Build — Deno → ReScript → Vite → dist/
 # =============================================================================
-FROM cgr.dev/chainguard/wolfi-base:latest AS build
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS build
 
 RUN apk add --no-cache deno
 
@@ -48,7 +48,7 @@ RUN deno run \
 # =============================================================================
 # Stage 2: Runtime — Chainguard nginx
 # =============================================================================
-FROM cgr.dev/chainguard/nginx:latest
+FROM cgr.dev/chainguard/nginx:latest@sha256:5a05746d8547d16191123477acd43757f85c7b31b8bdd081a333502f2f87c839
 
 USER root
 
