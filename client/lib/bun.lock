@@ -5,18 +5,15 @@
     "": {
       "name": "@burble/client",
       "dependencies": {
+        "@rescript/runtime": "12.3.1",
         "phoenix": "1.8.17",
       },
       "devDependencies": {
-        "@rescript/core": "1.6.1",
-        "@rescript/runtime": "12.3.1",
         "rescript": "12.3.1",
       },
     },
   },
   "packages": {
-    "@rescript/core": ["@rescript/core@1.6.1", "", { "peerDependencies": { "rescript": ">=11.1.0" } }, "sha512-vyb5k90ck+65Fgui+5vCja/mUfzKaK3kOPT4Z6aAJdHLH1eljEi1zKhXroCiCtpNLSWp8k4ulh1bdB5WS0hvqA=="],
-
     "@rescript/darwin-arm64": ["@rescript/darwin-arm64@12.3.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-pwdnHhuIMH4Y5nuEwBLAMOYvGIcAVgnSZq/DWUNZJWoUr7YZpNkABJp0TFGiyYePT5ld+nvjQ40oI0rKjEWK8w=="],
 
     "@rescript/darwin-x64": ["@rescript/darwin-x64@12.3.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-Eu39cHkzoHyC18BCRqnmZnLgP42c7JhR74UBl6XhaFOzuf63tddOssgTyX9mEihzok2xFBGLpETrCvZN8Qqtkg=="],

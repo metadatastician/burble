@@ -71,7 +71,7 @@ client (`../desktop/`). Those build on top of this library.
 [source,bash]
 ----
 cd client/lib
-bun install                  # once — installs @rescript/core, rescript, phoenix
+bun install                  # once — installs rescript, @rescript/runtime, phoenix
 bun run res:build            # recompile src/*.res -> src/*.res.mjs (committed)
 bun run res:dev              # the same, in watch mode
 

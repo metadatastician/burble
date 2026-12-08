@@ -3,7 +3,5 @@
   "sources": [{ "dir": "src", "subdirs": true }],
   "package-specs": [{ "module": "esmodule", "in-source": true }],
   "suffix": ".res.mjs",
-  "dependencies": ["@rescript/core"],
-  "compiler-flags": ["-open", "RescriptCore"],
   "warnings": { "number": "+a-4-26-27-29-30-32-33-34-35-36-37-38-39-40-41-42-43-44-45-48-49-52-57-60-102-109" }
 }
