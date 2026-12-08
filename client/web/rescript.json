@@ -12,9 +12,5 @@
       "in-source": true
     }
   ],
-  "suffix": ".res.mjs",
-  "dependencies": [
-    "@rescript/core"
-  ],
-  "compiler-flags": ["-open RescriptCore"]
+  "suffix": ".res.mjs"
 }
