@@ -5,7 +5,7 @@
 // voice control helpers from the compiled JS output.
 
 import assert from "node:assert";
-import * as Voice from "../../lib/src/BurbleVoice.res.mjs";
+import * as Voice from "@burble/client/voice";
 import { test } from "./runner.js";
 
 // ---------------------------------------------------------------------------
