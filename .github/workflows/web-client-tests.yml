@@ -96,6 +96,14 @@ jobs:
             echo "::error title=Stale client/lib artifacts::src/**/*.res.mjs does not match src/**/*.res. Run 'bun run res:build' in client/lib and commit the regenerated output."
             exit 1
           fi
+      # In this repo the compiled output can import packages that only resolve
+      # by accident (a sibling node_modules, or files a local rescript build
+      # generated). Pack the package, install the tarball into an empty
+      # directory, and import every export, so only declared `dependencies`
+      # count.
+      - name: Verify packed client/lib imports from a clean install
+        working-directory: client/lib
+        run: bun run check:packed
       - name: Run the web-client suite
         working-directory: client/web
         run: bun test tests/

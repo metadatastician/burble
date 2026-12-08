@@ -17,7 +17,7 @@
 # ──────────────────────────────────────────────────────────────────────────────
 # Stage 1: builder
 # ──────────────────────────────────────────────────────────────────────────────
-FROM cgr.dev/chainguard/wolfi-base:latest AS builder
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS builder
 
 # Install Rust toolchain and musl target via Wolfi's apk.
 # Wolfi provides rust + cargo directly; no rustup needed.
@@ -56,7 +56,7 @@ RUN file target/x86_64-unknown-linux-musl/release/selur-compose | grep -q "stati
 # ──────────────────────────────────────────────────────────────────────────────
 # Stage 2: runtime — distroless static image (no shell, no libc, no package manager)
 # ──────────────────────────────────────────────────────────────────────────────
-FROM cgr.dev/chainguard/static:latest
+FROM cgr.dev/chainguard/static:latest@sha256:9616212efb30553fb3426d2ce6dc82ff0c0199b209052683a76401331b654b80
 
 COPY --from=builder \
      /build/target/x86_64-unknown-linux-musl/release/selur-compose \
