@@ -11,7 +11,7 @@
 #   2. Runtime stage — minimal Chainguard image
 
 # --- Build stage ---
-FROM cgr.dev/chainguard/wolfi-base:latest AS build
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS build
 
 # Install Elixir, Erlang, and build dependencies.
 # Uses glibc (not musl) — Chainguard wolfi uses glibc by default.
@@ -70,7 +70,7 @@ RUN opam init --disable-sandboxing --bare --yes && \
     dune build
 
 # --- Runtime stage ---
-FROM cgr.dev/chainguard/wolfi-base:latest
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
 
 # Install minimal runtime dependencies.
 RUN apk add --no-cache \
