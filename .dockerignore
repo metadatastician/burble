@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+# Build-context exclusions for every container built from the repo root.
+# Docker reads this file; Podman/Buildah fall back to it when no
+# .containerignore exists, so one file covers both.
+
+# Host dependency trees must never reach an image: a build stage installs its
+# own from the lockfile, and a host tree (often another OS's platform
+# binaries, e.g. rescript's) copied over it can break the build.
+**/node_modules
