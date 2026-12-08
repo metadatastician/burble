@@ -5,7 +5,7 @@
 # Base: Chainguard Wolfi (minimal, supply-chain-secure)
 # Build: podman build -t {{PROJECT_NAME}}-dev -f .devcontainer/Containerfile .
 
-FROM cgr.dev/chainguard/wolfi-base:latest
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
 
 # Install common development tools
 RUN apk update && apk add --no-cache \
