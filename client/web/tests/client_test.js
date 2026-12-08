@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import * as Signaling from "../../lib/src/BurbleSignaling.res.mjs";
+import * as Signaling from "@burble/client/signaling";
 import { test } from "./runner.js";
 
 test("BurbleSignaling default state", () => {
