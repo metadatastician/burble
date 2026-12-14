@@ -28,6 +28,20 @@ defmodule Burble.Sessions.Admission do
 
   def protocol, do: @protocol
 
+  @doc """
+  Readiness probe for the read-only management contract (#333).
+
+  Returns `true` only if the authority answered; exposes no session,
+  roster or participant data. An unavailable authority is `"unknown"`,
+  never assumed ready.
+  """
+  def ready? do
+    case call(:ready) do
+      :ready -> true
+      _ -> "unknown"
+    end
+  end
+
   def start_link(opts \\ []), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
   @doc """
@@ -149,6 +163,8 @@ defmodule Burble.Sessions.Admission do
     Process.send_after(self(), :expire, 60_000)
     {:ok, %{sessions: %{}, monitors: %{}}}
   end
+
+  def handle_call(:ready, _from, state), do: {:reply, :ready, state}
 
   @impl true
   def handle_call({:create, id, audience, roster, ttl}, _from, state) do

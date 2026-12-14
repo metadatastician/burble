@@ -1,0 +1,56 @@
+= ADR-0020: Read-only management contract for deployment consumers
+
+Status: accepted, implemented for #333 (gates Game-Server-Admin #125 stage 4).
+Supersedes the management-surface disclaimer in ADR-0018 only to the extent
+below; ADR-0018's session-admission boundary is unchanged.
+
+== Decision
+
+The private mTLS endpoint serves one read-only route:
+
+----
+GET /management/v1/status?protocol=0.8&binary_format=msgpack-v1&tier=private-journal-v1
+----
+
+Authorisation is fail-closed and scoped: the peer certificate's SHA-256
+fingerprint must appear in `BURBLE_MANAGEMENT_CLIENT_SHA256`
+(comma-separated lowercase hex). An unset allowlist, an absent certificate
+or an unlisted fingerprint returns `403` with no status data. All other
+HTTP paths on the private endpoint still return `404`. The public
+endpoint does not serve this route; its unauthenticated `/api/v1/health`
+is a liveness check and must not be read as management evidence.
+
+== Contract (`burble-management-v1`)
+
+Each dimension is measured or the string `"unknown"` — never inferred
+healthy from transport success:
+
+[cols="1,3"]
+|===
+| `transport_reachable` | The request arrived on the private mTLS endpoint.
+| `version_compatible` | Exact match of the consumer's declared protocol/binary format/tier against `supported`. Undeclared or partially declared is `"unknown"`; any mismatch is `false`.
+| `admission_ready` | The admission authority answered a readiness call.
+| `durable_journal_writable` | An active journal re-committed its unchanged header. No journal or no active session is `"unknown"`.
+| `replay_ready` | The journal header (and tail row, if any) read back from durable storage and matched. Otherwise `"unknown"`.
+|===
+
+`journal_configured` and `journal_active` distinguish "not deployed"
+from "deployed but idle", so consumers can tell an absent journal from a
+failing one without either being reported as healthy.
+
+== Non-goals
+
+No session summary, roster, participant, per-player secret or history is
+exposed. Scope, retention and audit for any such projection must be
+agreed with consumers first (Game-Server-Admin #125 stage 5). No write,
+lifecycle or control operation is offered. Burble embeds no game or
+admin state for consumers; GSA and IDApTIK consume this contract as
+external deployment tooling.
+
+== Consumer conformance
+
+A consumer probe must treat `"unknown"` as unknown (not ready), require
+`version_compatible == true` before relying on the other dimensions, and
+declare all three version fields. #254 is re-scoped by #333: its
+authenticated-seat, durable-receipt and binary-negotiation substance
+already exists; this contract is the missing consumer surface.

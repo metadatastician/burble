@@ -109,6 +109,9 @@ defmodule BurbleWeb.PrivateGameEndpoint do
     longpoll: false
   )
 
+  # Read-only management contract (#333): mTLS + fingerprint allowlist,
+  # fail-closed. All other HTTP paths still 404.
+  plug(BurbleWeb.Plugs.ManagementStatus)
   plug(:missing)
   defp missing(conn, _opts), do: Plug.Conn.send_resp(conn, 404, "")
 end
