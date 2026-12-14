@@ -26,6 +26,22 @@ defmodule Burble.Sessions.SessionJournal do
 
   def request(lease, operation), do: call({:request, lease, operation})
 
+  @doc """
+  Read-only management probe (#333). Reports only whether a journal is
+  configured/active and whether writability and header replay were
+  measured; no session, roster or record content is exposed. Unmeasured
+  dimensions are `"unknown"`, never inferred healthy.
+  """
+  def management_status do
+    if Process.whereis(__MODULE__) == nil do
+      {:error, :not_configured}
+    else
+      {:ok, call(:management_status)}
+    end
+  catch
+    :exit, _ -> {:error, :journal_unavailable}
+  end
+
   defp call(request) do
     GenServer.call(__MODULE__, request, 10_000)
   catch
@@ -77,6 +93,43 @@ defmodule Burble.Sessions.SessionJournal do
       _ ->
         {:reply, {:error, :journal_roster_or_session_mismatch}, state}
     end
+  end
+
+  def handle_call(:management_status, _, %{header: nil} = state) do
+    {:reply, %{configured: true, active: false, writable: "unknown", replay: "unknown"}, state}
+  end
+
+  def handle_call(:management_status, _, %{header: header} = state) do
+    # Re-committing the unchanged header measures writability without
+    # creating a record; reading it (and the tail row) back measures
+    # header replay. Any backend failure is reported, not hidden.
+    writable =
+      try do
+        :ok = state.backend.commit!(state.storage, %{"header" => header})
+        true
+      rescue
+        _ -> false
+      catch
+        _, _ -> false
+      end
+
+    replay =
+      try do
+        stored = get(state, "header")
+
+        cond do
+          stored["protocol"] != @protocol -> false
+          stored["tail"] != header["tail"] -> false
+          header["tail"] > 0 and get(state, "row/#{header["tail"]}") == nil -> false
+          true -> true
+        end
+      rescue
+        _ -> false
+      catch
+        _, _ -> false
+      end
+
+    {:reply, %{configured: true, active: true, writable: writable, replay: replay}, state}
   end
 
   def handle_call({:activate, _, _, _, _, _}, _, state),
