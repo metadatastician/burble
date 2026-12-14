@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@rescript/runtime": "12.3.1",
-    "phoenix": "1.8.17"
+    "phoenix": "1.8.18"
   },
   "devDependencies": {
     "rescript": "12.3.1"
