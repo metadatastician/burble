@@ -6,7 +6,7 @@
       "name": "@burble/web-client",
       "dependencies": {
         "@burble/client": "file:../lib",
-        "phoenix": "1.8.17",
+        "phoenix": "1.8.19",
       },
       "devDependencies": {
         "@rescript/runtime": "12.3.1",
@@ -29,8 +29,10 @@
 
     "@rescript/win32-x64": ["@rescript/win32-x64@12.3.1", "", { "os": "win32", "cpu": "x64" }, "sha512-1ffFbw9IJnJmGTNshWzRcG6wQ7GkzOeWxLLrarvxI38p2aYPQKTbVovUraXpw1Jfg2bbWkm8hPMMrFIezI/pkA=="],
 
-    "phoenix": ["phoenix@1.8.17", "", {}, "sha512-lu+Cnz+o6QGG3rmTg4rAJbnBLSEjKDTtkD3PeTC3DLBP0zjBfEmQ7yOZniMTRpmMowlrUVRfoC693xxv+Yqa4Q=="],
+    "phoenix": ["phoenix@1.8.19", "", {}, "sha512-sHm1ecGxB5nLTPWy4/zpuN/HIhr5cgRpclPLhw2FARqaH1elLMpG5zzb897zVaSqik5jMeMfsXy/qxu7OHQf+A=="],
 
     "rescript": ["rescript@12.3.1", "", { "dependencies": { "@rescript/runtime": "12.3.1" }, "optionalDependencies": { "@rescript/darwin-arm64": "12.3.1", "@rescript/darwin-x64": "12.3.1", "@rescript/linux-arm64": "12.3.1", "@rescript/linux-x64": "12.3.1", "@rescript/win32-x64": "12.3.1" }, "bin": { "bsc": "cli/bsc.js", "rescript": "cli/rescript.js", "bstracing": "cli/bstracing.js", "rescript-tools": "cli/rescript-tools.js", "rescript-legacy": "cli/rescript-legacy.js" } }, "sha512-Q4y0SQ7EUShiX1ymEG5iOCGzbVSOh7CCLEnQUkq19FX2i64eQ2uEGeMCKFl0AsL7TcK5pS+66QTSP6jf6LSgaA=="],
+
+    "@burble/client/phoenix": ["phoenix@1.8.17", "", {}, "sha512-lu+Cnz+o6QGG3rmTg4rAJbnBLSEjKDTtkD3PeTC3DLBP0zjBfEmQ7yOZniMTRpmMowlrUVRfoC693xxv+Yqa4Q=="],
   }
 }
