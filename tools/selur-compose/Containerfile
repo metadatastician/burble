@@ -17,7 +17,7 @@
 # ──────────────────────────────────────────────────────────────────────────────
 # Stage 1: builder
 # ──────────────────────────────────────────────────────────────────────────────
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b AS builder
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5 AS builder
 
 # Install Rust toolchain and musl target via Wolfi's apk.
 # Wolfi provides rust + cargo directly; no rustup needed.

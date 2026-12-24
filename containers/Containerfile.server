@@ -41,7 +41,7 @@
 # Updated 2026-05-12 (OTP pin): pinned back to OTP 27 (erlang-27-dev + erl27-elixir-1.18)
 # because the elmdb NIF hard-codes -lerl_interface which was removed upstream in OTP 28.
 # OTP 27 still ships erl_interface in erlang-27-dev. Runtime stage also pinned to erlang-27.
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b AS build
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5 AS build
 
 # Install build toolchain: Elixir, Erlang headers, Zig, C compiler.
 # Note: wolfi-base now uses glibc (not musl); musl-dev is replaced by glibc-dev.
@@ -123,7 +123,7 @@ RUN MIX_ENV=prod mix release
 # Stage 2: Runtime — Minimal Erlang + OTP release
 # =============================================================================
 # Pin runtime image to same digest as build stage for consistency.
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b AS runtime
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5 AS runtime
 
 # Install only the Erlang runtime (no compiler, no dev headers).
 # Pinned to erlang-27 to match the OTP version used in the build stage.
