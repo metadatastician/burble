@@ -19,6 +19,6 @@
   },
   "dependencies": {
     "@burble/client": "file:../lib",
-    "phoenix": "1.8.17"
+    "phoenix": "1.8.19"
   }
 }
