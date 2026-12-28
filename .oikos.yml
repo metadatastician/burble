@@ -23,14 +23,14 @@ exclude:
   - "**/third_party/**"
   - "**/.well-known/**"
 
-# Language support
+# Language support. The analyzer currently supports rust, javascript and
+# python only, and fails closed (exit 2, "no check performed") on any
+# unsupported configured language -- listing idris/zig/haskell/typescript
+# here aborted the whole scan before any SARIF was produced. Re-add each
+# language when the analyzer gains it; do not list aspirational languages.
 analysis:
   languages:
     - rust
-    - idris
-    - zig
-    - haskell
-    - typescript
     - python
 
 # Reporting
