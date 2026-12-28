@@ -31,9 +31,20 @@ jobs:
           mode: report
           path: .
           output: results.sarif
+          # The pinned Action revision's default image is on the legacy
+          # ghcr.io/hyperpolymath/oikos package, which now denies anonymous
+          # pull (token HTTP 403): the job died at docker run exit 125 and
+          # the upload step masked it as a missing results.sarif. This is
+          # the anonymously resolvable paretobot digest (OCI revision
+          # 3becb85, entrypoint oikosbot; hyperpolymath/paretobot#135).
+          # Drop this override once the uses: pin moves past that fix.
+          image: ghcr.io/hyperpolymath/paretobot@sha256:8f210ca489a70d6703bb3bb46216d8c92d22450632d2bb6e94d3cf8960f530e4
 
       - name: Upload SARIF to GitHub Security
-        if: always()
+        # Only when the scanner produced the file; with always() a scanner
+        # failure was masked by "Path does not exist: results.sarif". A
+        # failed scanner step still fails the job on its own.
+        if: ${{ !cancelled() && hashFiles('results.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.38.2 (4.38.1 blocked estate-wide; nexia-list#100)
         with:
           sarif_file: results.sarif
