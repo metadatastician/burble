@@ -16,7 +16,7 @@
 # =============================================================================
 # Stage 1: Build — Bun → ReScript → bun build → dist/
 # =============================================================================
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5 AS build
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS build
 
 RUN apk add --no-cache bun
 
@@ -38,7 +38,7 @@ RUN bun run build
 # =============================================================================
 # Stage 2: Runtime — Chainguard nginx
 # =============================================================================
-FROM cgr.dev/chainguard/nginx:latest@sha256:d3a7b97eb956c84b4818456e886afa019629f66b0dee9265ce5fd78c8fbec714
+FROM cgr.dev/chainguard/nginx:latest@sha256:97b5c79c72a8c954fae7fd2b02579cd6717d6a0e26550a7fa623cc0127c87d39
 
 USER root
 
