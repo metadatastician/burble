@@ -167,6 +167,15 @@ defmodule BurbleWeb.RoomChannel do
     {:noreply, socket}
   end
 
+  # Kicked: tell the client, then close. terminate/2 does the rest, including
+  # the new key epoch. Without this the user left the list but kept the channel.
+  @impl true
+  def handle_info({:moderation, :kicked, %{target_id: target} = event}, socket)
+      when target == socket.assigns.user_id do
+    push(socket, "kicked", %{reason: event.reason})
+    {:stop, {:shutdown, :kicked}, socket}
+  end
+
   @impl true
   def handle_info(msg, socket) do
     Logger.debug("[RoomChannel] Unhandled info: #{inspect(msg)}")

@@ -16,6 +16,10 @@ config :burble, Burble.Store,
   # so a missing DB stays fail-fast.
   offline_ok: true
 
+# Bans in memory only: every call to the absent database costs seconds. The
+# saving is tested with a stand-in store.
+config :burble, Burble.Moderation.Bans, store: nil
+
 config :burble, BurbleWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: 4002],
   secret_key_base: "test_only_secret_key_base_for_testing_purposes_only_do_not_use_in_production",

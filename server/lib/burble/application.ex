@@ -83,6 +83,10 @@ defmodule Burble.Application do
       # Room registry — maps room IDs to PIDs
       {Registry, keys: :unique, name: Burble.RoomRegistry},
 
+      # Ban list. Before anything that lets a user into a room, and after the room
+      # registry, since bans that load late are applied to the rooms already open.
+      Burble.Moderation.Bans,
+
       # Instant-connect tokens (link/QR/code invites). Behind the /join/:code
       # routes, which call it by name.
       Burble.Rooms.InstantConnect,

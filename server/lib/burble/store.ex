@@ -194,6 +194,31 @@ defmodule Burble.Store do
   end
 
   @doc """
+  Save a ban. Each ban is its own octad, so a repeated ban adds a second one
+  and the newest is the one that counts.
+  """
+  @spec save_ban(Burble.Moderation.ban_record()) :: :ok | {:error, term()}
+  def save_ban(ban), do: GenServer.call(__MODULE__, {:save_ban, ban})
+
+  @doc "Delete every saved ban of this user from this server."
+  @spec delete_ban(String.t(), String.t()) :: :ok | {:error, term()}
+  def delete_ban(server_id, user_id),
+    do: GenServer.call(__MODULE__, {:delete_ban, server_id, user_id})
+
+  @doc """
+  All saved bans, expired ones included.
+
+  `limit` is how many to ask for first. An answer that is full may have been
+  cut short, so it is asked again for twice as many.
+  """
+  @spec list_bans(pos_integer()) :: {:ok, [Burble.Moderation.ban_record()]} | {:error, term()}
+  def list_bans(limit \\ 10_000) do
+    with {:ok, octads} <- GenServer.call(__MODULE__, {:list_all_by_prefix, "ban:", limit}, 60_000) do
+      {:ok, Enum.flat_map(octads, &octad_to_ban/1)}
+    end
+  end
+
+  @doc """
   Check if the VeriSimDB connection is healthy.
   """
   @spec health() :: {:ok, boolean()} | {:error, term()}
@@ -652,23 +677,49 @@ defmodule Burble.Store do
   end
 
   @impl true
-  def handle_call({:list_by_prefix, prefix, limit}, _from, %{client: client} = state) do
+  def handle_call({:save_ban, ban}, _from, %{client: client} = state) do
+    octad_input = %{
+      name: "ban:#{ban.server_id}:#{ban.user_id}",
+      description: "Ban of #{ban.user_id} from server #{ban.server_id}",
+      metadata: %{entity_type: "burble_ban"},
+      document: %{content: Jason.encode!(ban), content_type: "application/json"},
+      provenance: %{event_type: "user_banned", agent: ban.banned_by, description: ban.reason}
+    }
+
+    case VeriSimClient.Octad.create(client, octad_input) do
+      {:ok, _octad} -> {:reply, :ok, state}
+      {:error, reason} -> {:reply, {:error, reason}, state}
+    end
+  end
+
+  @impl true
+  def handle_call({:delete_ban, server_id, user_id}, _from, %{client: client} = state) do
+    name = "ban:#{server_id}:#{user_id}"
+
     result =
-      case VeriSimClient.Search.text(client, prefix, limit: limit) do
-        {:ok, results} when is_list(results) ->
-          {:ok, Enum.filter(results, &name_starts_with?(&1, prefix))}
-
-        {:ok, %{"data" => data}} when is_list(data) ->
-          {:ok, Enum.filter(data, &name_starts_with?(&1, prefix))}
-
-        {:ok, _} ->
-          {:ok, []}
-
-        {:error, reason} ->
-          {:error, reason}
+      with {:ok, octads} <- search_all_by_prefix(client, name, 100) do
+        octads
+        |> Enum.filter(&(octad_name(&1) == name))
+        |> Enum.reduce_while(:ok, fn octad, :ok ->
+          case VeriSimClient.Octad.delete(client, octad["id"] || octad[:id]) do
+            :ok -> {:cont, :ok}
+            {:ok, _} -> {:cont, :ok}
+            {:error, reason} -> {:halt, {:error, reason}}
+          end
+        end)
       end
 
     {:reply, result, state}
+  end
+
+  @impl true
+  def handle_call({:list_by_prefix, prefix, limit}, _from, %{client: client} = state) do
+    {:reply, search_by_prefix(client, prefix, limit), state}
+  end
+
+  @impl true
+  def handle_call({:list_all_by_prefix, prefix, limit}, _from, %{client: client} = state) do
+    {:reply, search_all_by_prefix(client, prefix, limit), state}
   end
 
   @impl true
@@ -740,6 +791,35 @@ defmodule Burble.Store do
     end
   end
 
+  # A saved ban that cannot be read is skipped, loudly: it is not enforced.
+  defp octad_to_ban(octad) do
+    with %{"user_id" => user_id, "server_id" => server_id, "banned_at" => at} = fields <-
+           extract_document_fields(octad),
+         {:ok, banned_at, _} <- DateTime.from_iso8601(at),
+         {:ok, expires_at} <- parse_expiry(fields["expires_at"]) do
+      [
+        %{
+          user_id: user_id,
+          server_id: server_id,
+          reason: fields["reason"],
+          banned_by: fields["banned_by"],
+          banned_at: banned_at,
+          expires_at: expires_at
+        }
+      ]
+    else
+      _ ->
+        Logger.error("[Burble.Store] Unreadable ban skipped: #{octad_name(octad)}")
+        []
+    end
+  end
+
+  defp parse_expiry(nil), do: {:ok, nil}
+
+  defp parse_expiry(value) do
+    with {:ok, expires_at, _} <- DateTime.from_iso8601(value), do: {:ok, expires_at}
+  end
+
   defp stringify_keys(map) when is_map(map) do
     Map.new(map, fn
       {k, v} when is_atom(k) -> {Atom.to_string(k), v}
@@ -774,8 +854,36 @@ defmodule Burble.Store do
     end)
   end
 
+  # Octads whose name starts with `prefix`, among the first `limit` found.
+  defp search_by_prefix(client, prefix, limit) do
+    with {:ok, found} <- search_text(client, prefix, limit) do
+      {:ok, Enum.filter(found, &name_starts_with?(&1, prefix))}
+    end
+  end
+
+  # The same, but all of them. The search takes a limit and no offset, so the
+  # only way to tell that nothing was cut off is an answer shorter than asked.
+  defp search_all_by_prefix(client, prefix, limit) do
+    with {:ok, found} <- search_text(client, prefix, limit) do
+      if length(found) < limit,
+        do: {:ok, Enum.filter(found, &name_starts_with?(&1, prefix))},
+        else: search_all_by_prefix(client, prefix, limit * 2)
+    end
+  end
+
+  defp search_text(client, query, limit) do
+    case VeriSimClient.Search.text(client, query, limit: limit) do
+      {:ok, found} when is_list(found) -> {:ok, found}
+      {:ok, %{"data" => found}} when is_list(found) -> {:ok, found}
+      {:ok, _} -> {:ok, []}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp octad_name(octad), do: octad["name"] || octad[:name] || ""
+
   defp name_starts_with?(octad, prefix) do
-    name = get_in(octad, ["name"]) || get_in(octad, [:name]) || ""
+    name = octad_name(octad)
     is_binary(name) and String.starts_with?(name, prefix)
   end
 

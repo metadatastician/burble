@@ -98,6 +98,7 @@ defmodule BurbleWeb.API.ModerationController do
             action: "ban",
             target_id: target_id,
             server_id: server_id,
+            saved: ban_record.saved,
             expires_at:
               if(ban_record.expires_at,
                 do: DateTime.to_iso8601(ban_record.expires_at),
