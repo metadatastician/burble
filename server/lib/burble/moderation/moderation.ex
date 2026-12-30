@@ -151,7 +151,8 @@ defmodule Burble.Moderation do
   @spec ban(user_id(), user_id(), server_id(), reason(), duration(), MapSet.t()) ::
           {:ok, ban_record()} | {:error, atom()}
   def ban(actor_id, target_id, server_id, reason, duration, actor_perms) do
-    with :ok <- check_permission(actor_perms, :ban) do
+    with :ok <- check_permission(actor_perms, :ban),
+         :ok <- check_duration(duration) do
       expires_at =
         if duration do
           DateTime.add(DateTime.utc_now(), duration, :second)
@@ -249,6 +250,7 @@ defmodule Burble.Moderation do
           {:ok, mute_record()} | {:error, atom()}
   def mute(actor_id, target_id, room_id, duration, actor_perms) do
     with :ok <- check_permission(actor_perms, :mute_others),
+         :ok <- check_duration(duration),
          :ok <- verify_user_in_room(target_id, room_id),
          :ok <- set_server_mute(room_id, target_id) do
       expires_at =
@@ -382,7 +384,8 @@ defmodule Burble.Moderation do
     * `{:error, :invalid_duration}` — duration must be positive
   """
   @spec timeout(user_id(), user_id(), room_id(), pos_integer(), MapSet.t()) :: mod_result()
-  def timeout(actor_id, target_id, room_id, duration, actor_perms) when duration > 0 do
+  def timeout(actor_id, target_id, room_id, duration, actor_perms)
+      when is_integer(duration) and duration > 0 do
     with :ok <- check_permission(actor_perms, :mute_others),
          :ok <- verify_user_in_room(target_id, room_id),
          :ok <- set_server_mute(room_id, target_id) do
@@ -427,6 +430,12 @@ defmodule Burble.Moderation do
       {:error, :insufficient_permissions}
     end
   end
+
+  # Seconds, or nil for no end. The API passes on whatever the request held.
+  @doc false
+  defp check_duration(nil), do: :ok
+  defp check_duration(duration) when is_integer(duration) and duration > 0, do: :ok
+  defp check_duration(_), do: {:error, :invalid_duration}
 
   # Verify that a user is currently in a room.
   # Returns :ok if present, {:error, :user_not_found} otherwise.
