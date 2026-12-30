@@ -85,7 +85,9 @@ defmodule Burble.Moderation.Bans do
       result =
         if store(), do: with_store(& &1.delete_ban(server_id, user_id)), else: :ok
 
-      if result == :ok, do: :ets.delete(@table, {server_id, user_id})
+      # Marked, not deleted: a load under way may have read the ban already, and
+      # it only adds users who have no entry.
+      if result == :ok, do: :ets.insert(@table, {{server_id, user_id}, :lifted})
       result
     end)
   end
@@ -123,6 +125,9 @@ defmodule Burble.Moderation.Bans do
         |> Enum.filter(&in_force?/1)
         |> Enum.each(&:ets.insert_new(@table, {{&1.server_id, &1.user_id}, &1}))
 
+        # Nothing is loaded after this, so the marks have done their work.
+        :ets.match_delete(@table, {:_, :lifted})
+
       {:error, reason} ->
         Logger.warning(
           "[Bans] Saved bans not loaded, so they are not enforced yet: #{inspect(reason)}"
@@ -141,6 +146,7 @@ defmodule Burble.Moderation.Bans do
   defp one_at_a_time(server_id, user_id, fun),
     do: :global.trans({{__MODULE__, server_id, user_id}, self()}, fun, [node()])
 
+  defp in_force?(:lifted), do: false
   defp in_force?(%{expires_at: nil}), do: true
 
   defp in_force?(%{expires_at: expires_at}),
