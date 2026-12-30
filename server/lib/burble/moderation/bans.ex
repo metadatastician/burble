@@ -128,6 +128,9 @@ defmodule Burble.Moderation.Bans do
         # Nothing is loaded after this, so the marks have done their work.
         :ets.match_delete(@table, {:_, :lifted})
 
+        # Users may have come in before their ban was known.
+        Burble.Moderation.enforce_bans()
+
       {:error, reason} ->
         Logger.warning(
           "[Bans] Saved bans not loaded, so they are not enforced yet: #{inspect(reason)}"

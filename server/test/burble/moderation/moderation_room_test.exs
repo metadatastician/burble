@@ -70,6 +70,25 @@ defmodule Burble.ModerationRoomTest do
     assert muted?(ctx.room, ctx.target)
   end
 
+  # The duration comes from the request body as it was sent. Refusing it after
+  # the mute would leave the user muted with nothing set to end it.
+  test "a duration that is not a positive whole number is refused, and nobody is muted", ctx do
+    with_media(ctx)
+
+    for bad <- ["300", 0, -5, 1.5, true] do
+      assert {:error, :invalid_duration} =
+               Moderation.mute("mod", ctx.target, ctx.room, bad, ctx.admin)
+
+      assert {:error, :invalid_duration} =
+               Moderation.timeout("mod", ctx.target, ctx.room, bad, ctx.admin)
+
+      assert {:error, :invalid_duration} =
+               Moderation.ban("mod", ctx.target, "a-server", "reason", bad, ctx.admin)
+    end
+
+    refute muted?(ctx.room, ctx.target)
+  end
+
   # In a peer-to-peer room the server carries no audio, so it cannot mute.
   # Saying it did would be worse than refusing.
   test "mute and timeout refuse when the server carries no audio for the user", ctx do

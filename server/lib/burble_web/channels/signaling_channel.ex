@@ -189,6 +189,15 @@ defmodule BurbleWeb.SignalingChannel do
     {:stop, {:shutdown, :kicked}, socket}
   end
 
+  # The saved bans have been read, perhaps after this user came in.
+  @impl true
+  def handle_info({:moderation, :check_ban}, socket) do
+    case check_not_banned(socket.assigns.room_id, socket.assigns.user_id) do
+      :ok -> {:noreply, socket}
+      {:error, :banned} -> {:stop, {:shutdown, :kicked}, socket}
+    end
+  end
+
   @impl true
   def handle_info(msg, socket) do
     Logger.debug("[SignalingChannel] Unhandled info: #{inspect(msg)}")
