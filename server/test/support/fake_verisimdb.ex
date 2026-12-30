@@ -53,11 +53,11 @@ defmodule Burble.FakeVeriSimDB do
   end
 
   get "/api/v1/search/text" do
-    q = fetch_query_params(conn).query_params["q"]
+    %{"q" => q, "limit" => limit} = fetch_query_params(conn).query_params
 
     respond(conn, 200, fn all ->
-      {for({id, %{"name" => name} = o} when is_binary(id) <- all, name =~ q, do: o),
-       fn _ -> all end}
+      found = for({id, %{"name" => name} = o} when is_binary(id) <- all, name =~ q, do: o)
+      {Enum.take(found, String.to_integer(limit)), fn _ -> all end}
     end)
   end
 

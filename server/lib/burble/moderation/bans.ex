@@ -49,9 +49,17 @@ defmodule Burble.Moderation.Bans do
   """
   @spec add(ban()) :: :saved | :not_saved
   def add(ban) do
-    :ets.insert(@table, {{ban.server_id, ban.user_id}, ban})
+    # In force before anything slow happens.
+    insert(ban)
 
-    case with_store(& &1.save_ban(ban)) do
+    result =
+      one_at_a_time(ban.server_id, ban.user_id, fn ->
+        # Again: an older ban may have been lifted while this one waited.
+        insert(ban)
+        with_store(& &1.save_ban(ban))
+      end)
+
+    case result do
       :ok ->
         :saved
 
@@ -73,11 +81,13 @@ defmodule Burble.Moderation.Bans do
   """
   @spec remove(String.t(), String.t()) :: :ok | {:error, term()}
   def remove(server_id, user_id) do
-    result =
-      if store(), do: with_store(& &1.delete_ban(server_id, user_id)), else: :ok
+    one_at_a_time(server_id, user_id, fn ->
+      result =
+        if store(), do: with_store(& &1.delete_ban(server_id, user_id)), else: :ok
 
-    if result == :ok, do: :ets.delete(@table, {server_id, user_id})
-    result
+      if result == :ok, do: :ets.delete(@table, {server_id, user_id})
+      result
+    end)
   end
 
   # ── Server Callbacks ──
@@ -123,6 +133,13 @@ defmodule Burble.Moderation.Bans do
 
     {:noreply, state}
   end
+
+  defp insert(ban), do: :ets.insert(@table, {{ban.server_id, ban.user_id}, ban})
+
+  # Making and lifting a ban each change the table and the store. For one user
+  # they take turns, or the two could end up disagreeing.
+  defp one_at_a_time(server_id, user_id, fun),
+    do: :global.trans({{__MODULE__, server_id, user_id}, self()}, fun, [node()])
 
   defp in_force?(%{expires_at: nil}), do: true
 
