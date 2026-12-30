@@ -506,14 +506,17 @@ defmodule Burble.Media.Engine do
   # logic runs in the existing Engine GenServer process.
   @impl true
   def handle_info({:auto_unmute, user_id, room_id}, state) do
-    case Map.get(state.sessions, room_id) do
+    case get_in(state, [:sessions, room_id, :peers, user_id]) do
       nil ->
-        # Room no longer exists; nothing to unmute.
-        Logger.debug("[Engine] Auto-unmute: room #{room_id} no longer exists")
+        # The room or the peer is gone; nothing to unmute.
+        Logger.debug("[Engine] Auto-unmute: #{user_id} is no longer in #{room_id}")
+        {:noreply, state}
 
-      _session ->
-        # Unmute the peer and broadcast the event.
-        __MODULE__.set_peer_audio(room_id, user_id, muted: false)
+      peer ->
+        # Update the state here. set_peer_audio/3 is a call to this same
+        # process, which would exit and take every session with it.
+        new_state =
+          put_in(state, [:sessions, room_id, :peers, user_id], %{peer | muted: false})
 
         Phoenix.PubSub.broadcast(
           Burble.PubSub,
@@ -522,9 +525,8 @@ defmodule Burble.Media.Engine do
         )
 
         Logger.info("[Engine] Auto-unmute fired for #{user_id} in #{room_id}")
+        {:noreply, new_state}
     end
-
-    {:noreply, state}
   end
 
   # Forward an RTP packet to all peers in a room except the sender.
@@ -534,6 +536,10 @@ defmodule Burble.Media.Engine do
   defp distribute_to_peers(state, room_id, from_peer_id, packet) do
     case Map.get(state.sessions, room_id) do
       nil ->
+        :ok
+
+      # Server-muted: drop the sender's audio for peers and RTSP viewers alike.
+      %{peers: %{^from_peer_id => %{muted: true}}} ->
         :ok
 
       session ->

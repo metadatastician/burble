@@ -83,6 +83,10 @@ defmodule Burble.Application do
       # Room registry — maps room IDs to PIDs
       {Registry, keys: :unique, name: Burble.RoomRegistry},
 
+      # Instant-connect tokens (link/QR/code invites). Behind the /join/:code
+      # routes, which call it by name.
+      Burble.Rooms.InstantConnect,
+
       # WebRTC peer registry — maps peer IDs to Peer GenServer PIDs
       {Registry, keys: :unique, name: Burble.PeerRegistry},
 
