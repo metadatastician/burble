@@ -171,11 +171,14 @@ defmodule Burble.Moderation do
       # In force from here: every room checks the list before it lets a user in.
       saved = Bans.add(ban_record)
 
-      # Then remove them from the server's rooms they are already in.
+      # Then remove them from the server's rooms. Where they are not in the room
+      # they may still have a channel open to it.
       for room_id <- RoomManager.list_active_rooms(),
-          Room.server_id(room_id) == {:ok, server_id},
-          verify_user_in_room(target_id, room_id) == :ok do
-        remove_from_room(actor_id, target_id, room_id, reason)
+          Room.server_id(room_id) == {:ok, server_id} do
+        case verify_user_in_room(target_id, room_id) do
+          :ok -> remove_from_room(actor_id, target_id, room_id, reason)
+          {:error, _} -> close_channels(actor_id, target_id, room_id, reason)
+        end
       end
 
       Phoenix.PubSub.broadcast(
@@ -443,12 +446,17 @@ defmodule Burble.Moderation do
     end
   end
 
-  # Take the user out of the room and close their channels to it. Both the room
-  # and the signalling channel listen for the event.
+  # Take the user out of the room and close their channels to it.
   @doc false
   defp remove_from_room(actor_id, target_id, room_id, reason) do
     Room.leave(room_id, target_id)
     MediaEngine.remove_peer(room_id, target_id)
+    close_channels(actor_id, target_id, room_id, reason)
+  end
+
+  # Both the room and the signalling channel listen for this event.
+  @doc false
+  defp close_channels(actor_id, target_id, room_id, reason) do
     event = %{target_id: target_id, reason: reason, actor_id: actor_id}
     broadcast_moderation_event(room_id, :kicked, event)
     Phoenix.PubSub.broadcast(Burble.PubSub, "signaling:#{room_id}", {:moderation, :kicked, event})

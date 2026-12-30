@@ -19,6 +19,23 @@ defmodule Burble.Moderation.BansTest do
     def list_bans, do: {:error, :down}
   end
 
+  # Reads the bans, then holds the answer until told to hand it over.
+  defmodule SlowLoad do
+    def save_ban(ban), do: Burble.Store.save_ban(ban)
+    def delete_ban(server_id, user_id), do: Burble.Store.delete_ban(server_id, user_id)
+
+    def list_bans do
+      answer = Burble.Store.list_bans()
+      send(Application.get_env(:burble, :bans_test_pid), {:loading, self()})
+
+      receive do
+        :go -> answer
+      after
+        2_000 -> raise "not released"
+      end
+    end
+  end
+
   # The lock is held by whoever is lifting the ban while the new one is made.
   defmodule SlowDelete do
     def save_ban(ban), do: Burble.Store.save_ban(ban)
@@ -177,6 +194,25 @@ defmodule Burble.Moderation.BansTest do
       restart_bans()
       refute Bans.banned?(ctx.server, ctx.user)
       assert Bans.banned?(ctx.server, longer)
+    end
+
+    test "a ban lifted while the saved ones are being read does not come back", ctx do
+      {:ok, _} = ban(ctx)
+      Application.put_env(:burble, :bans_test_pid, self())
+      on_exit(fn -> Application.delete_env(:burble, :bans_test_pid) end)
+      use_store(SlowLoad)
+      :ok = Supervisor.terminate_child(Burble.Supervisor, Bans)
+      {:ok, _} = Supervisor.restart_child(Burble.Supervisor, Bans)
+      assert_receive {:loading, loader}
+
+      assert :ok = Moderation.unban("mod", ctx.user, ctx.server, ctx.admin)
+      send(loader, :go)
+      :sys.get_state(Bans)
+
+      refute Bans.banned?(ctx.server, ctx.user)
+      # And it can be banned again.
+      {:ok, _} = ban(ctx)
+      assert Bans.banned?(ctx.server, ctx.user)
     end
 
     test "a ban made while an older one is being lifted stays, here and in the store", ctx do

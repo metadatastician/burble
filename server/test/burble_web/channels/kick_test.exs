@@ -76,4 +76,17 @@ defmodule BurbleWeb.Channels.KickTest do
     assert {:error, %{reason: :banned}} = room(ctx, ctx.target)
     assert {:error, %{reason: "unauthorized"}} = signaling(ctx, ctx.target)
   end
+
+  test "a ban also closes call setup for a user who never joined the room", ctx do
+    {:ok, _, _} = room(ctx, ctx.other)
+    {:ok, _, target} = signaling(ctx, ctx.target)
+    {:ok, _, other} = signaling(ctx, ctx.other)
+    ref = Process.monitor(target.channel_pid)
+
+    {:ok, _} = Moderation.ban("mod", ctx.target, "default", "spam", nil, ctx.admin)
+    on_exit(fn -> Moderation.unban("mod", ctx.target, "default", ctx.admin) end)
+
+    assert_receive {:DOWN, ^ref, _, _, {:shutdown, :kicked}}, 1_000
+    assert :sys.get_state(other.channel_pid)
+  end
 end
