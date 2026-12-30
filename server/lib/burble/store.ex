@@ -205,10 +205,15 @@ defmodule Burble.Store do
   def delete_ban(server_id, user_id),
     do: GenServer.call(__MODULE__, {:delete_ban, server_id, user_id})
 
-  @doc "All saved bans, expired ones included."
-  @spec list_bans() :: {:ok, [Burble.Moderation.ban_record()]} | {:error, term()}
-  def list_bans do
-    with {:ok, octads} <- list_by_prefix("ban:") do
+  @doc """
+  All saved bans, expired ones included.
+
+  `limit` is how many to ask for first. An answer that is full may have been
+  cut short, so it is asked again for twice as many.
+  """
+  @spec list_bans(pos_integer()) :: {:ok, [Burble.Moderation.ban_record()]} | {:error, term()}
+  def list_bans(limit \\ 10_000) do
+    with {:ok, octads} <- GenServer.call(__MODULE__, {:list_all_by_prefix, "ban:", limit}, 60_000) do
       {:ok, Enum.flat_map(octads, &octad_to_ban/1)}
     end
   end
@@ -692,7 +697,7 @@ defmodule Burble.Store do
     name = "ban:#{server_id}:#{user_id}"
 
     result =
-      with {:ok, octads} <- search_by_prefix(client, name, 1_000) do
+      with {:ok, octads} <- search_all_by_prefix(client, name, 100) do
         octads
         |> Enum.filter(&(octad_name(&1) == name))
         |> Enum.reduce_while(:ok, fn octad, :ok ->
@@ -710,6 +715,11 @@ defmodule Burble.Store do
   @impl true
   def handle_call({:list_by_prefix, prefix, limit}, _from, %{client: client} = state) do
     {:reply, search_by_prefix(client, prefix, limit), state}
+  end
+
+  @impl true
+  def handle_call({:list_all_by_prefix, prefix, limit}, _from, %{client: client} = state) do
+    {:reply, search_all_by_prefix(client, prefix, limit), state}
   end
 
   @impl true
@@ -844,20 +854,29 @@ defmodule Burble.Store do
     end)
   end
 
-  # Octads whose name starts with `prefix`.
+  # Octads whose name starts with `prefix`, among the first `limit` found.
   defp search_by_prefix(client, prefix, limit) do
-    case VeriSimClient.Search.text(client, prefix, limit: limit) do
-      {:ok, results} when is_list(results) ->
-        {:ok, Enum.filter(results, &name_starts_with?(&1, prefix))}
+    with {:ok, found} <- search_text(client, prefix, limit) do
+      {:ok, Enum.filter(found, &name_starts_with?(&1, prefix))}
+    end
+  end
 
-      {:ok, %{"data" => data}} when is_list(data) ->
-        {:ok, Enum.filter(data, &name_starts_with?(&1, prefix))}
+  # The same, but all of them. The search takes a limit and no offset, so the
+  # only way to tell that nothing was cut off is an answer shorter than asked.
+  defp search_all_by_prefix(client, prefix, limit) do
+    with {:ok, found} <- search_text(client, prefix, limit) do
+      if length(found) < limit,
+        do: {:ok, Enum.filter(found, &name_starts_with?(&1, prefix))},
+        else: search_all_by_prefix(client, prefix, limit * 2)
+    end
+  end
 
-      {:ok, _} ->
-        {:ok, []}
-
-      {:error, reason} ->
-        {:error, reason}
+  defp search_text(client, query, limit) do
+    case VeriSimClient.Search.text(client, query, limit: limit) do
+      {:ok, found} when is_list(found) -> {:ok, found}
+      {:ok, %{"data" => found}} when is_list(found) -> {:ok, found}
+      {:ok, _} -> {:ok, []}
+      {:error, reason} -> {:error, reason}
     end
   end
 

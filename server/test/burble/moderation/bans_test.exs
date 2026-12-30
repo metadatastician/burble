@@ -27,8 +27,9 @@ defmodule Burble.Moderation.BansTest do
     end
 
     get "/api/v1/search/text" do
-      q = fetch_query_params(conn).query_params["q"]
-      reply(conn, 200, Agent.get(__MODULE__, &Enum.filter(&1, fn o -> o["name"] =~ q end)))
+      %{"q" => q, "limit" => limit} = fetch_query_params(conn).query_params
+      found = Agent.get(__MODULE__, &Enum.filter(&1, fn o -> o["name"] =~ q end))
+      reply(conn, 200, Enum.take(found, String.to_integer(limit)))
     end
 
     delete "/api/v1/octads/:id" do
@@ -47,6 +48,25 @@ defmodule Burble.Moderation.BansTest do
     def save_ban(_), do: exit(:noproc)
     def delete_ban(_, _), do: {:error, :down}
     def list_bans, do: {:error, :down}
+  end
+
+  # The lock is held by whoever is lifting the ban while the new one is made.
+  defmodule SlowDelete do
+    def save_ban(ban), do: Burble.Store.save_ban(ban)
+    def list_bans, do: Burble.Store.list_bans()
+
+    def delete_ban(server_id, user_id) do
+      test = Application.get_env(:burble, :bans_test_pid)
+      send(test, {:deleting, self()})
+
+      receive do
+        :go -> :ok
+      after
+        2_000 -> raise "not released"
+      end
+
+      Burble.Store.delete_ban(server_id, user_id)
+    end
   end
 
   setup do
@@ -136,6 +156,17 @@ defmodule Burble.Moderation.BansTest do
     end
   end
 
+  test "a banned user cannot be moved in, and stays where they were", ctx do
+    {:ok, _} = ban(ctx)
+    from = generate_room_id()
+    {:ok, _} = RoomManager.join(from, ctx.user, %{display_name: "U"})
+    Phoenix.PubSub.subscribe(Burble.PubSub, "room:#{ctx.room}")
+
+    assert {:error, :banned} = Moderation.move("mod", ctx.user, from, ctx.room, ctx.admin)
+    assert {:ok, %{participant_count: 1}} = Room.get_state(from)
+    refute_receive {:moderation, :moved_in, _}, 50
+  end
+
   test "a ban that has run out no longer counts", ctx do
     {:ok, ban} = ban(ctx, 60)
     assert Bans.banned?(ctx.server, ctx.user)
@@ -188,6 +219,36 @@ defmodule Burble.Moderation.BansTest do
       restart_bans()
       refute Bans.banned?(ctx.server, ctx.user)
       assert Bans.banned?(ctx.server, longer)
+    end
+
+    test "a ban made while an older one is being lifted stays, here and in the store", ctx do
+      {:ok, _} = ban(ctx)
+      Application.put_env(:burble, :bans_test_pid, self())
+      on_exit(fn -> Application.delete_env(:burble, :bans_test_pid) end)
+      use_store(SlowDelete)
+
+      lift = Task.async(fn -> Moderation.unban("mod", ctx.user, ctx.server, ctx.admin) end)
+      assert_receive {:deleting, lifter}
+      again = Task.async(fn -> ban(ctx) end)
+      # In force at once, without waiting for the other moderator.
+      wait_until(fn -> Bans.banned?(ctx.server, ctx.user) end)
+      Process.sleep(50)
+      send(lifter, :go)
+
+      assert :ok = Task.await(lift)
+      assert {:ok, %{saved: true}} = Task.await(again, 10_000)
+      assert Bans.banned?(ctx.server, ctx.user)
+      use_store(Burble.Store)
+      restart_bans()
+      assert Bans.banned?(ctx.server, ctx.user)
+    end
+
+    test "every saved ban is loaded, however many there are", ctx do
+      users = for n <- 1..7, do: "#{ctx.user}-#{n}"
+      for user <- users, do: {:ok, _} = ban(%{ctx | user: user})
+      # Ask for two at a time, so that the first answers are incomplete.
+      assert {:ok, bans} = Burble.Store.list_bans(2)
+      assert users -- Enum.map(bans, & &1.user_id) == []
     end
   end
 

@@ -313,17 +313,18 @@ defmodule Burble.Moderation do
     * `:ok` — user was moved successfully
     * `{:error, :insufficient_permissions}` — actor lacks `:move_others` permission
     * `{:error, :user_not_found}` — target user is not in the source room
+    * `{:error, :banned | :room_full | :already_joined}` — the destination refused
+      the user, who stays in the source room
   """
   @spec move(user_id(), user_id(), room_id(), room_id(), MapSet.t()) :: mod_result()
   def move(actor_id, target_id, from_room_id, to_room_id, actor_perms) do
+    # The new room first (created if needed): it may be full, or the user may be
+    # banned from its server, and then they stay where they are.
     with :ok <- check_permission(actor_perms, :move_others),
-         :ok <- verify_user_in_room(target_id, from_room_id) do
-      # Remove from source room.
+         :ok <- verify_user_in_room(target_id, from_room_id),
+         {:ok, _} <- RoomManager.join(to_room_id, target_id, %{display_name: target_id}) do
       Room.leave(from_room_id, target_id)
       MediaEngine.remove_peer(from_room_id, target_id)
-
-      # Join target room (creates it if needed).
-      Burble.Rooms.RoomManager.join(to_room_id, target_id, %{display_name: target_id})
 
       # Notify both rooms.
       broadcast_moderation_event(from_room_id, :moved_out, %{
