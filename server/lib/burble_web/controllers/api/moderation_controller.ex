@@ -16,6 +16,7 @@ defmodule BurbleWeb.API.ModerationController do
 
   - `POST /api/v1/rooms/:id/kick` — Kick a user from a room
   - `POST /api/v1/servers/:id/ban` — Ban a user from a server
+  - `DELETE /api/v1/servers/:id/bans/:user_id` — Lift a ban
   - `POST /api/v1/rooms/:id/mute` — Server-mute a user in a room
   - `POST /api/v1/rooms/:id/move` — Move a user to another room
 
@@ -25,8 +26,12 @@ defmodule BurbleWeb.API.ModerationController do
 
   use Phoenix.Controller, formats: [:json]
 
+  alias Burble.Auth.Roles
   alias Burble.Moderation
-  alias Burble.Permissions
+  alias BurbleWeb.Plugs.ActorRole
+
+  plug(ActorRole)
+  plug(:protect_admins)
 
   @doc """
   Kick a user from a room.
@@ -44,7 +49,7 @@ defmodule BurbleWeb.API.ModerationController do
     actor_id = conn.assigns[:user_id]
     target_id = Map.get(params, "user_id")
     reason = Map.get(params, "reason", "No reason given")
-    actor_perms = get_actor_permissions(conn)
+    actor_perms = conn.assigns.actor_perms
 
     if is_nil(target_id) do
       conn |> put_status(400) |> json(%{error: "user_id is required"})
@@ -86,7 +91,7 @@ defmodule BurbleWeb.API.ModerationController do
     target_id = Map.get(params, "user_id")
     reason = Map.get(params, "reason", "No reason given")
     duration = Map.get(params, "duration")
-    actor_perms = get_actor_permissions(conn)
+    actor_perms = conn.assigns.actor_perms
 
     if is_nil(target_id) do
       conn |> put_status(400) |> json(%{error: "user_id is required"})
@@ -131,7 +136,7 @@ defmodule BurbleWeb.API.ModerationController do
     actor_id = conn.assigns[:user_id]
     target_id = Map.get(params, "user_id")
     duration = Map.get(params, "duration")
-    actor_perms = get_actor_permissions(conn)
+    actor_perms = conn.assigns.actor_perms
 
     if is_nil(target_id) do
       conn |> put_status(400) |> json(%{error: "user_id is required"})
@@ -177,7 +182,7 @@ defmodule BurbleWeb.API.ModerationController do
     actor_id = conn.assigns[:user_id]
     target_id = Map.get(params, "user_id")
     to_room_id = Map.get(params, "to_room_id")
-    actor_perms = get_actor_permissions(conn)
+    actor_perms = conn.assigns.actor_perms
 
     cond do
       is_nil(target_id) ->
@@ -212,20 +217,35 @@ defmodule BurbleWeb.API.ModerationController do
     end
   end
 
-  # ── Private helpers ──
+  @doc """
+  Lift a user's ban: `DELETE /api/v1/servers/:id/bans/:user_id`.
+  """
+  def unban(conn, %{"id" => server_id, "user_id" => target_id}) do
+    case Moderation.unban(conn.assigns.user_id, target_id, server_id, conn.assigns.actor_perms) do
+      :ok ->
+        json(conn, %{status: "ok", action: "unban", target_id: target_id, server_id: server_id})
 
-  # Get the actor's permission set from the connection assigns.
-  # Falls back to member permissions for authenticated users.
-  @doc false
-  defp get_actor_permissions(conn) do
-    if conn.assigns[:is_guest] do
-      Permissions.role_template(:guest)
-    else
-      # In production, look up the user's role in the server context.
-      # For now, authenticated non-guest users get member permissions.
-      # Moderation requires explicit moderator/admin role assignment.
-      role = conn.assigns[:role] || :member
-      Permissions.role_template(role)
+      {:error, :insufficient_permissions} ->
+        conn |> put_status(403) |> json(%{error: "insufficient_permissions"})
+
+      {:error, _reason} ->
+        conn |> put_status(503) |> json(%{error: "ban_not_lifted"})
     end
   end
+
+  # A moderator cannot act on an admin. For anybody else there is nothing to
+  # look up: an admin may, and a member is refused by the action itself.
+  defp protect_admins(
+         %{assigns: %{actor_role: :moderator}, params: %{"user_id" => target}} = conn,
+         _opts
+       )
+       when is_binary(target) do
+    case Roles.role(target) do
+      {:ok, :admin} -> ActorRole.refuse(conn, 403, "user_is_admin")
+      {:ok, _} -> conn
+      {:error, :unavailable} -> ActorRole.refuse(conn, 503, "roles_unavailable")
+    end
+  end
+
+  defp protect_admins(conn, _opts), do: conn
 end

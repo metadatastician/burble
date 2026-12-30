@@ -23,6 +23,7 @@ defmodule Burble.Auth.User do
           display_name: String.t() | nil,
           password_hash: String.t() | nil,
           is_admin: boolean(),
+          role: String.t(),
           mfa_enabled: boolean(),
           mfa_secret: String.t() | nil,
           last_seen_at: String.t() | nil,
@@ -40,6 +41,7 @@ defmodule Burble.Auth.User do
     :inserted_at,
     :updated_at,
     is_admin: false,
+    role: "member",
     mfa_enabled: false
   ]
 
@@ -91,6 +93,7 @@ defmodule Burble.Auth.User do
       display_name: map[:display_name] || map["display_name"],
       password_hash: map[:password_hash] || map["password_hash"],
       is_admin: map[:is_admin] || map["is_admin"] || false,
+      role: map[:role] || map["role"] || "member",
       mfa_enabled: map[:mfa_enabled] || map["mfa_enabled"] || false,
       mfa_secret: map[:mfa_secret] || map["mfa_secret"],
       last_seen_at: map[:last_seen_at] || map["last_seen_at"],

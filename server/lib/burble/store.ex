@@ -752,6 +752,7 @@ defmodule Burble.Store do
       display_name: fields["display_name"],
       password_hash: fields["password_hash"],
       is_admin: fields["is_admin"] || false,
+      role: fields["role"] || "member",
       mfa_enabled: fields["mfa_enabled"] || false,
       mfa_secret: fields["mfa_secret"],
       last_seen_at: fields["last_seen_at"],
