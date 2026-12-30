@@ -222,12 +222,15 @@ defmodule Burble.Moderation do
     * `{:ok, mute_record}` — user was muted successfully
     * `{:error, :insufficient_permissions}` — actor lacks `:mute_others` permission
     * `{:error, :user_not_found}` — target user is not in the room
+    * `{:error, :no_media_session}` — the server carries no audio for this user
+      (a peer-to-peer room), so it cannot mute them
   """
   @spec mute(user_id(), user_id(), room_id(), duration(), MapSet.t()) ::
           {:ok, mute_record()} | {:error, atom()}
   def mute(actor_id, target_id, room_id, duration, actor_perms) do
     with :ok <- check_permission(actor_perms, :mute_others),
-         :ok <- verify_user_in_room(target_id, room_id) do
+         :ok <- verify_user_in_room(target_id, room_id),
+         :ok <- set_server_mute(room_id, target_id) do
       expires_at =
         if duration do
           DateTime.add(DateTime.utc_now(), duration, :second)
@@ -242,9 +245,6 @@ defmodule Burble.Moderation do
         muted_at: DateTime.utc_now(),
         expires_at: expires_at
       }
-
-      # Set the peer to server-muted in the media engine.
-      MediaEngine.set_peer_audio(room_id, target_id, muted: true)
 
       # Schedule unmute if duration is set.
       if duration do
@@ -356,15 +356,15 @@ defmodule Burble.Moderation do
     * `:ok` — timeout applied successfully
     * `{:error, :insufficient_permissions}` — actor lacks `:mute_others` permission
     * `{:error, :user_not_found}` — target user is not in the room
+    * `{:error, :no_media_session}` — the server carries no audio for this user
+      (a peer-to-peer room), so it cannot mute them
     * `{:error, :invalid_duration}` — duration must be positive
   """
   @spec timeout(user_id(), user_id(), room_id(), pos_integer(), MapSet.t()) :: mod_result()
   def timeout(actor_id, target_id, room_id, duration, actor_perms) when duration > 0 do
     with :ok <- check_permission(actor_perms, :mute_others),
-         :ok <- verify_user_in_room(target_id, room_id) do
-      # Server-mute the user.
-      MediaEngine.set_peer_audio(room_id, target_id, muted: true)
-
+         :ok <- verify_user_in_room(target_id, room_id),
+         :ok <- set_server_mute(room_id, target_id) do
       # Schedule automatic unmute after duration.
       schedule_unmute(target_id, room_id, duration)
 
@@ -413,16 +413,8 @@ defmodule Burble.Moderation do
   defp verify_user_in_room(user_id, room_id) do
     case Room.get_state(room_id) do
       {:ok, %{participants: participants}} ->
-        participant_ids =
-          participants
-          |> Enum.map(fn
-            %{id: id} -> id
-            %{user_id: id} -> id
-            p when is_map(p) -> Map.get(p, :id, Map.get(p, :user_id))
-            _ -> nil
-          end)
-
-        if user_id in participant_ids do
+        # Room.get_state/1 returns participants as a map keyed by user id.
+        if Map.has_key?(participants, user_id) do
           :ok
         else
           {:error, :user_not_found}
@@ -430,6 +422,17 @@ defmodule Burble.Moderation do
 
       {:error, _} ->
         {:error, :room_not_found}
+    end
+  end
+
+  # Mute the user at the media engine. In a peer-to-peer room the server
+  # carries no audio and has no entry for the user, so it cannot mute them;
+  # say so rather than report a mute that did not happen.
+  @doc false
+  defp set_server_mute(room_id, user_id) do
+    case MediaEngine.set_peer_audio(room_id, user_id, muted: true) do
+      :ok -> :ok
+      {:error, :peer_not_found} -> {:error, :no_media_session}
     end
   end
 
