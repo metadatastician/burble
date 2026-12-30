@@ -84,7 +84,8 @@ defmodule BurbleWeb.SignalingChannel do
     # Determine the effective user_id: trust the socket assign if already set
     # (i.e. the socket was authenticated at the transport level), otherwise
     # verify the Phoenix.Token from the join params.
-    with {:ok, user_id} <- resolve_user_id(socket, params) do
+    with {:ok, user_id} <- resolve_user_id(socket, params),
+         :ok <- check_not_banned(room_id, user_id) do
       # Subscribe this process to the peer-specific PubSub topic so that
       # peer-directed messages (SDP offers, ICE candidates, etc.) are delivered
       # to this channel process and forwarded to the client via handle_info/2.
@@ -181,6 +182,13 @@ defmodule BurbleWeb.SignalingChannel do
     {:noreply, socket}
   end
 
+  # Kicked from the room: no more call setup with the people in it.
+  @impl true
+  def handle_info({:moderation, :kicked, %{target_id: target}}, socket)
+      when target == socket.assigns.user_id do
+    {:stop, {:shutdown, :kicked}, socket}
+  end
+
   @impl true
   def handle_info(msg, socket) do
     Logger.debug("[SignalingChannel] Unhandled info: #{inspect(msg)}")
@@ -206,6 +214,17 @@ defmodule BurbleWeb.SignalingChannel do
 
       user_id ->
         {:ok, user_id}
+    end
+  end
+
+  # Signalling may start before the room does; there is no server to be banned
+  # from until then, and the room itself still refuses the user.
+  defp check_not_banned(room_id, user_id) do
+    with {:ok, server_id} <- Burble.Rooms.Room.server_id(room_id),
+         true <- Burble.Moderation.Bans.banned?(server_id, user_id) do
+      {:error, :banned}
+    else
+      _ -> :ok
     end
   end
 

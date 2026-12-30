@@ -67,6 +67,9 @@ defmodule Burble.Application do
       # Periodic VeriSimDB backups (disaster recovery)
       Burble.Store.BackupScheduler,
 
+      # Ban list. Before anything that lets a user into a room.
+      Burble.Moderation.Bans,
+
       # PubSub for real-time events (room join/leave, voice state changes)
       {Phoenix.PubSub, name: Burble.PubSub},
 

@@ -47,8 +47,10 @@ defmodule Burble.Moderation do
   require Logger
 
   alias Burble.Audit
+  alias Burble.Moderation.Bans
   alias Burble.Permissions
   alias Burble.Rooms.Room
+  alias Burble.Rooms.RoomManager
   alias Burble.Media.Engine, as: MediaEngine
 
   # ── Types ──
@@ -66,12 +68,13 @@ defmodule Burble.Moderation do
 
   @typedoc "Ban record stored in the ban list."
   @type ban_record :: %{
-          user_id: user_id(),
-          server_id: server_id(),
-          reason: reason(),
-          banned_by: user_id(),
-          banned_at: DateTime.t(),
-          expires_at: DateTime.t() | nil
+          :user_id => user_id(),
+          :server_id => server_id(),
+          :reason => reason(),
+          :banned_by => user_id(),
+          :banned_at => DateTime.t(),
+          :expires_at => DateTime.t() | nil,
+          optional(:saved) => boolean()
         }
 
   @typedoc "Mute record for server-side muting."
@@ -109,18 +112,7 @@ defmodule Burble.Moderation do
   def kick(actor_id, target_id, room_id, reason, actor_perms) do
     with :ok <- check_permission(actor_perms, :kick),
          :ok <- verify_user_in_room(target_id, room_id) do
-      # Remove from room state.
-      Room.leave(room_id, target_id)
-
-      # Tear down media session.
-      MediaEngine.remove_peer(room_id, target_id)
-
-      # Notify the kicked user and the room.
-      broadcast_moderation_event(room_id, :kicked, %{
-        target_id: target_id,
-        reason: reason,
-        actor_id: actor_id
-      })
+      remove_from_room(actor_id, target_id, room_id, reason)
 
       # Audit trail.
       Audit.log(:mod_kick, actor_id, %{
@@ -152,7 +144,8 @@ defmodule Burble.Moderation do
 
   ## Returns
 
-    * `{:ok, ban_record}` — user was banned successfully
+    * `{:ok, ban_record}` — user was banned. Its `:saved` is false when the ban
+      holds only until the server restarts, because the store did not take it
     * `{:error, :insufficient_permissions}` — actor lacks `:ban` permission
   """
   @spec ban(user_id(), user_id(), server_id(), reason(), duration(), MapSet.t()) ::
@@ -175,8 +168,16 @@ defmodule Burble.Moderation do
         expires_at: expires_at
       }
 
-      # Store the ban. In production, this writes to VeriSimDB.
-      # For now, broadcast so the room channel can enforce it.
+      # In force from here: every room checks the list before it lets a user in.
+      saved = Bans.add(ban_record)
+
+      # Then remove them from the server's rooms they are already in.
+      for room_id <- RoomManager.list_active_rooms(),
+          Room.server_id(room_id) == {:ok, server_id},
+          verify_user_in_room(target_id, room_id) == :ok do
+        remove_from_room(actor_id, target_id, room_id, reason)
+      end
+
       Phoenix.PubSub.broadcast(
         Burble.PubSub,
         "moderation:#{server_id}",
@@ -198,7 +199,23 @@ defmodule Burble.Moderation do
           ": #{reason}"
       )
 
-      {:ok, ban_record}
+      {:ok, Map.put(ban_record, :saved, saved == :saved)}
+    end
+  end
+
+  @doc """
+  Lift a user's ban from a server. Needs the `:ban` permission.
+
+  Lifting a ban that does not exist is `:ok`. If the saved ban cannot be
+  deleted the ban stays and the error is returned.
+  """
+  @spec unban(user_id(), user_id(), server_id(), MapSet.t()) :: :ok | {:error, term()}
+  def unban(actor_id, target_id, server_id, actor_perms) do
+    with :ok <- check_permission(actor_perms, :ban),
+         :ok <- Bans.remove(server_id, target_id) do
+      Audit.log(:mod_unban, actor_id, %{target_id: target_id, server_id: server_id})
+      Logger.info("[Moderation] #{actor_id} lifted the ban of #{target_id} from #{server_id}")
+      :ok
     end
   end
 
@@ -423,6 +440,18 @@ defmodule Burble.Moderation do
       {:error, _} ->
         {:error, :room_not_found}
     end
+  end
+
+  # Take the user out of the room and close their channels to it. Both the room
+  # and the signalling channel listen for the event.
+  @doc false
+  defp remove_from_room(actor_id, target_id, room_id, reason) do
+    Room.leave(room_id, target_id)
+    MediaEngine.remove_peer(room_id, target_id)
+    event = %{target_id: target_id, reason: reason, actor_id: actor_id}
+    broadcast_moderation_event(room_id, :kicked, event)
+    Phoenix.PubSub.broadcast(Burble.PubSub, "signaling:#{room_id}", {:moderation, :kicked, event})
+    :ok
   end
 
   # Mute the user at the media engine. In a peer-to-peer room the server

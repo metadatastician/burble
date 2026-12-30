@@ -110,6 +110,11 @@ defmodule Burble.Rooms.Room do
     call_room(room_id, :get_state)
   end
 
+  @doc "The server this room belongs to, which is what a ban is against."
+  def server_id(room_id) do
+    call_room(room_id, :server_id)
+  end
+
   @doc false
   def with_voice_members(room_id, user_id, peer_id, effect) do
     call_room(room_id, {:with_voice_members, user_id, peer_id, effect})
@@ -165,6 +170,10 @@ defmodule Burble.Rooms.Room do
   @impl true
   def handle_call({:join, user_id, user_info}, _from, room) do
     cond do
+      # Every way in comes through here: the channel, invites and moves.
+      Burble.Moderation.Bans.banned?(room.server_id, user_id) ->
+        {:reply, {:error, :banned}, room}
+
       Map.has_key?(room.participants, user_id) ->
         {:reply, {:error, :already_joined}, room}
 
@@ -234,6 +243,11 @@ defmodule Burble.Rooms.Room do
   @impl true
   def handle_call(:get_state, _from, room) do
     {:reply, {:ok, summarise(room)}, room}
+  end
+
+  @impl true
+  def handle_call(:server_id, _from, room) do
+    {:reply, {:ok, room.server_id}, room}
   end
 
   @impl true

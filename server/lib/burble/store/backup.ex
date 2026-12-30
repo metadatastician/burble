@@ -27,7 +27,7 @@ defmodule Burble.Store.Backup do
 
   require Logger
 
-  @default_prefixes ~w(user: room_config: server_config: invite: magic:)
+  @default_prefixes ~w(user: room_config: server_config: invite: magic: ban:)
   @default_dir "priv/backups"
 
   @type opts :: [
