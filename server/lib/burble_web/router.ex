@@ -113,6 +113,8 @@ defmodule BurbleWeb.Router do
     post "/rooms/:id/mute", ModerationController, :mute
     post "/rooms/:id/move", ModerationController, :move
     post "/servers/:id/ban", ModerationController, :ban
+    delete "/servers/:id/bans/:user_id", ModerationController, :unban
+    put "/users/:id/role", RoleController, :update
 
     # LLM queries (authenticated — either side of the P2P bridge can call)
     post "/llm/query", LLMController, :query

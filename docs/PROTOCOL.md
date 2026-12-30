@@ -90,6 +90,8 @@ All routes live under `server/lib/burble_web/router.ex`. Three pipelines:
 | POST   | `/api/v1/rooms/:id/messages`                      | Post message           |
 | POST   | `/api/v1/rooms/:id/{kick,mute,move}`              | Moderation             |
 | POST   | `/api/v1/servers/:id/ban`                         | Server-level ban       |
+| DELETE | `/api/v1/servers/:id/bans/:user_id`               | Lift a ban             |
+| PUT    | `/api/v1/users/:id/role`                          | Appoint a moderator    |
 | POST   | `/api/v1/llm/query`                               | LLM query              |
 | POST   | `/api/v1/llm/stream`                              | LLM stream             |
 
