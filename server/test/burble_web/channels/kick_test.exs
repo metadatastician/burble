@@ -11,10 +11,16 @@ defmodule BurbleWeb.Channels.KickTest do
 
   alias Burble.Media.E2EE
   alias Burble.Moderation
+  alias Burble.Moderation.Bans
   alias Burble.Permissions
+  alias Burble.Rooms.{Room, RoomManager}
   alias BurbleWeb.{RoomChannel, SignalingChannel}
 
   @endpoint BurbleWeb.Endpoint
+
+  defmodule LateStore do
+    def list_bans, do: {:ok, Application.get_env(:burble, :late_bans)}
+  end
 
   setup do
     Process.flag(:trap_exit, true)
@@ -88,5 +94,43 @@ defmodule BurbleWeb.Channels.KickTest do
 
     assert_receive {:DOWN, ^ref, _, _, {:shutdown, :kicked}}, 1_000
     assert :sys.get_state(other.channel_pid)
+  end
+
+  test "bans that load late remove the users who came in meanwhile, and only them", ctx do
+    server = "srv-" <> ctx.room
+
+    ban = %{
+      user_id: ctx.target,
+      server_id: server,
+      reason: "spam",
+      banned_by: "mod",
+      banned_at: DateTime.utc_now(),
+      expires_at: nil
+    }
+
+    signaller = generate_user_id()
+    {:ok, _} = RoomManager.start_room(ctx.room, server_id: server)
+    {:ok, _, target} = room(ctx, ctx.target)
+    {:ok, _, other} = room(ctx, ctx.other)
+    # Only setting up a call, not in the room.
+    {:ok, _, setup} = signaling(ctx, signaller)
+    {:ok, _, other_setup} = signaling(ctx, ctx.other)
+    refs = for c <- [target, setup], do: Process.monitor(c.channel_pid)
+
+    env = Application.get_env(:burble, Bans)
+    Application.put_env(:burble, :late_bans, [ban, %{ban | user_id: signaller}])
+    Application.put_env(:burble, Bans, store: LateStore)
+
+    on_exit(fn ->
+      Application.put_env(:burble, Bans, env)
+      Application.delete_env(:burble, :late_bans)
+    end)
+
+    send(Bans, :load)
+
+    for ref <- refs, do: assert_receive({:DOWN, ^ref, _, _, {:shutdown, :kicked}}, 1_000)
+    for c <- [other, other_setup], do: assert(:sys.get_state(c.channel_pid))
+    {:ok, state} = Room.get_state(ctx.room)
+    assert Map.keys(state.participants) == [ctx.other]
   end
 end

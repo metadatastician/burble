@@ -208,6 +208,27 @@ defmodule Burble.Moderation do
   end
 
   @doc """
+  Remove every banned user who is in a room or setting up a call.
+
+  For the ban list, once it has read the saved bans.
+  """
+  @spec enforce_bans() :: :ok
+  def enforce_bans do
+    for room_id <- RoomManager.list_active_rooms(),
+        {:ok, server_id} <- [Room.server_id(room_id)],
+        {:ok, %{participants: participants}} <- [Room.get_state(room_id)] do
+      for {user_id, _} <- participants, Bans.banned?(server_id, user_id) do
+        remove_from_room("system", user_id, room_id, "Banned")
+      end
+
+      # Who has only a signalling channel is known to that channel alone.
+      Phoenix.PubSub.broadcast(Burble.PubSub, "signaling:#{room_id}", {:moderation, :check_ban})
+    end
+
+    :ok
+  end
+
+  @doc """
   Lift a user's ban from a server. Needs the `:ban` permission.
 
   Lifting a ban that does not exist is `:ok`. If the saved ban cannot be
