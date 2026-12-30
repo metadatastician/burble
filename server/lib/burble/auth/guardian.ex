@@ -94,6 +94,10 @@ defmodule Burble.Auth.Guardian do
         else
           {:error, :user_not_found}
         end
+
+      # The store could not say. No account, no sign-in.
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 

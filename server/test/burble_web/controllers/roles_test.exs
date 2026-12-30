@@ -7,6 +7,7 @@ defmodule BurbleWeb.API.RolesTest do
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
+  require Phoenix.ChannelTest
   import Plug.Conn, only: [put_req_header: 3]
   import Burble.TestHelpers, only: [generate_room_id: 0]
 
@@ -133,6 +134,13 @@ defmodule BurbleWeb.API.RolesTest do
     FakeVeriSimDB.break(false)
     assert present?(ctx.room, ctx.target)
     assert {:ok, :member} = Roles.role(ctx.member)
+  end
+
+  test "signing in to the socket is refused, not crashed, when the store fails", ctx do
+    {:ok, token, claims} = Guardian.create_access_token(%{id: ctx.member, display_name: "U"})
+    FakeVeriSimDB.break(true)
+    assert {:error, _} = Guardian.resource_from_claims(claims)
+    assert :error = Phoenix.ChannelTest.connect(BurbleWeb.UserSocket, %{"token" => token})
   end
 
   test "changing the role leaves the rest of the account as it was", ctx do
