@@ -13,6 +13,37 @@ defmodule Burble.Moderation.BansTest do
   alias Burble.Permissions
   alias Burble.Rooms.{InstantConnect, Room, RoomManager}
 
+  # Speaks the part of VeriSimDB's HTTP API that Burble.Store uses for bans.
+  defmodule FakeVeriSimDB do
+    use Plug.Router
+    plug(:match)
+    plug(Plug.Parsers, parsers: [:json], json_decoder: Jason)
+    plug(:dispatch)
+
+    post "/api/v1/octads" do
+      octad = Map.put(conn.body_params, "id", "o#{System.unique_integer([:positive])}")
+      Agent.update(__MODULE__, &[octad | &1])
+      reply(conn, 201, octad)
+    end
+
+    get "/api/v1/search/text" do
+      %{"q" => q, "limit" => limit} = fetch_query_params(conn).query_params
+      found = Agent.get(__MODULE__, &Enum.filter(&1, fn o -> o["name"] =~ q end))
+      reply(conn, 200, Enum.take(found, String.to_integer(limit)))
+    end
+
+    delete "/api/v1/octads/:id" do
+      Agent.update(__MODULE__, &Enum.reject(&1, fn o -> o["id"] == id end))
+      send_resp(conn, 204, "")
+    end
+
+    match(_, do: send_resp(conn, 404, ""))
+
+    defp reply(conn, status, body) do
+      conn |> put_resp_content_type("application/json") |> send_resp(status, Jason.encode!(body))
+    end
+  end
+
   defmodule DownStore do
     def save_ban(_), do: exit(:noproc)
     def delete_ban(_, _), do: {:error, :down}
@@ -74,8 +105,19 @@ defmodule Burble.Moderation.BansTest do
   defp use_store(store), do: Application.put_env(:burble, Bans, store: store, load_retry_ms: 20)
 
   defp use_fake_database(_ctx) do
-    Burble.FakeVeriSimDB.use_for_test()
+    start_supervised!(%{
+      id: :octads,
+      start: {Agent, :start_link, [fn -> [] end, [name: FakeVeriSimDB]]}
+    })
+
+    web = start_supervised!({Bandit, plug: FakeVeriSimDB, port: 0, startup_log: false})
+    {:ok, {_, port}} = ThousandIsland.listener_info(web)
+    {:ok, client} = VeriSimClient.new("http://127.0.0.1:#{port}", auth: :none, timeout: 2_000)
+    old = :sys.get_state(Burble.Store)
+    :sys.replace_state(Burble.Store, &Map.put(&1, :client, client))
+    on_exit(fn -> :sys.replace_state(Burble.Store, fn _ -> old end) end)
     use_store(Burble.Store)
+    :ok
   end
 
   # Stop and start the ban list through its supervisor, as a server restart
