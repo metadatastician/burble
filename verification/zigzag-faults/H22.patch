@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/media/screen_share.ex b/server/lib/burble/media/screen_share.ex
+index 7a4989a..c4f4a34 100644
+--- a/server/lib/burble/media/screen_share.ex
++++ b/server/lib/burble/media/screen_share.ex
+@@ -293,7 +293,7 @@ def handle_cast({:peer_disconnected, room_id, peer_id}, state) do
+     case Map.get(state.shares, room_id) do
+       %{sharer_peer_id: ^peer_id} ->
+         # The sharer left — clean up.
+-        new_state = %{state | shares: Map.delete(state.shares, room_id)}
++        new_state = %{state | shares: Map.delete(state.shares, peer_id)}
+ 
+         Phoenix.PubSub.broadcast(
+           Burble.PubSub,

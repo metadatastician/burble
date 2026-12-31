@@ -1,0 +1,12 @@
+diff --git a/server/lib/burble/rooms/room_manager.ex b/server/lib/burble/rooms/room_manager.ex
+index 72296e1..0982551 100644
+--- a/server/lib/burble/rooms/room_manager.ex
++++ b/server/lib/burble/rooms/room_manager.ex
+@@ -82,6 +82,6 @@ def create_adhoc_room(creator_id, creator_name) do
+   Wraps `join/4` with a user_info map built from the user ID and name.
+   """
+   def join_room(room_id, user_id, user_name) do
+-    join(room_id, user_id, %{display_name: user_name, is_guest: false})
++    join(room_id, user_id, %{name: user_name, is_guest: false})
+   end
+ end

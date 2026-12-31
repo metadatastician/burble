@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/moderation/moderation.ex b/server/lib/burble/moderation/moderation.ex
+index c3c561f..b4cf52c 100644
+--- a/server/lib/burble/moderation/moderation.ex
++++ b/server/lib/burble/moderation/moderation.ex
+@@ -291,7 +291,7 @@ def mute(actor_id, target_id, room_id, duration, actor_perms) do
+ 
+       # Schedule unmute if duration is set.
+       if duration do
+-        schedule_unmute(target_id, room_id, duration)
++        schedule_unmute(room_id, target_id, duration)
+       end
+ 
+       # Notify the room.

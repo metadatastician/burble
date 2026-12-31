@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble_web/channels/room_channel.ex b/server/lib/burble_web/channels/room_channel.ex
+index 2ba4941..537d305 100644
+--- a/server/lib/burble_web/channels/room_channel.ex
++++ b/server/lib/burble_web/channels/room_channel.ex
+@@ -90,7 +90,7 @@ def join("room:" <> room_id, params, socket) do
+ 
+           # Start WebRTC peer via Media.Engine (passes self() as channel_pid
+           # so the Peer GenServer can send SDP offers and ICE candidates back).
+-          Burble.Media.Engine.add_peer(room_id, user_id, channel_pid: self())
++          Burble.Media.Engine.add_peer(user_id, room_id, channel_pid: self())
+ 
+           # Make the E2EE coordinator aware of the room. Idempotent, and
+           # non-fatal if the coordinator is unavailable — the media path must

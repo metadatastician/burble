@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/permissions/permissions.ex b/server/lib/burble/permissions/permissions.ex
+index cbcff7e..83b2c52 100644
+--- a/server/lib/burble/permissions/permissions.ex
++++ b/server/lib/burble/permissions/permissions.ex
+@@ -107,7 +107,7 @@ def role_template(:member) do
+   end
+ 
+   def role_template(:guest) do
+-    MapSet.new([:join_room, :speak, :text])
++    MapSet.new([:join_room, :speak])
+   end
+ 
+   def role_template(:llm) do

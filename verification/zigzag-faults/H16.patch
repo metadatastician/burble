@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/media/engine.ex b/server/lib/burble/media/engine.ex
+index c2dee97..55ab017 100644
+--- a/server/lib/burble/media/engine.ex
++++ b/server/lib/burble/media/engine.ex
+@@ -392,7 +392,7 @@ def handle_call({:set_audio, room_id, peer_id, audio_opts}, _from, state) do
+         {:reply, {:error, :peer_not_found}, state}
+ 
+       peer ->
+-        updated_peer = Map.merge(peer, Map.new(audio_opts))
++        updated_peer = Map.merge(Map.new(audio_opts), peer)
+ 
+         new_state =
+           put_in(state, [:sessions, room_id, :peers, peer_id], updated_peer)

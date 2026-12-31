@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/rooms/instant_connect.ex b/server/lib/burble/rooms/instant_connect.ex
+index 462e77f..8eb878d 100644
+--- a/server/lib/burble/rooms/instant_connect.ex
++++ b/server/lib/burble/rooms/instant_connect.ex
+@@ -336,7 +336,7 @@ defp connect_user(token, joining_user_id, joining_user_name) do
+     if room_id do
+       case RoomManager.join_room(room_id, joining_user_id, joining_user_name) do
+         {:ok, _participant} ->
+-          updated_token = %{token | uses: token.uses + 1, room_id: room_id}
++          updated_token = %{token | uses: token.uses + 1}
+           Logger.info("[InstantConnect] #{joining_user_id} connected via #{token.code} → room #{room_id}")
+           {:ok, room_id, updated_token}
+ 

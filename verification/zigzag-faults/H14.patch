@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/media/engine.ex b/server/lib/burble/media/engine.ex
+index c2dee97..476f4ea 100644
+--- a/server/lib/burble/media/engine.ex
++++ b/server/lib/burble/media/engine.ex
+@@ -153,7 +153,7 @@ def handle_call({:create_session, room_id, opts}, _from, state) do
+     if Map.has_key?(state.sessions, room_id) do
+       {:reply, {:error, :session_exists}, state}
+     else
+-      privacy_mode = Keyword.get(opts, :privacy, state.default_privacy)
++      privacy_mode = Keyword.get(opts, :privacy_mode, state.default_privacy)
+       config = Keyword.get(opts, :config, state.default_config)
+ 
+       # EXPERIMENTAL (config :burble, :rtsp_broadcast): carry an RTSP

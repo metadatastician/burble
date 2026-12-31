@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble_web/channels/room_channel.ex b/server/lib/burble_web/channels/room_channel.ex
+index 2ba4941..c3e9f05 100644
+--- a/server/lib/burble_web/channels/room_channel.ex
++++ b/server/lib/burble_web/channels/room_channel.ex
+@@ -538,8 +538,6 @@ def terminate(_reason, socket) do
+       # Audit log.
+       Audit.log(:room_leave, user_id, %{room_id: room_id})
+ 
+-      Burble.Rooms.Room.leave(room_id, user_id)
+-
+       # Drop the peer's public key and bump the epoch so the key it holds can
+       # never be current again.
+       teardown_e2ee_peer(room_id, user_id)

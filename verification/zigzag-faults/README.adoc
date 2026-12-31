@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Thirty deliberate faults, for one experiment
+
+**These are faults. Do not apply one to any branch that ships.**
+
+Each patch puts one small mistake into the server's room, media, key, chat or
+moderation code. They are data for an experiment in the zigzag-testing
+repository: a changed build is run beside the unchanged one, and a script
+says which part of the code to look at first. The question is how often it is
+right. They are kept here because they quote this repository's source.
+
+* Written on 2026-12-31 against `e7c7613` by a separate Claude session. It saw
+  only the source folders concerned, and was told nothing about the script.
+* Committed before any of them was run.
+* `FAULTS.tsv` is the author's description of each. `SHA256SUMS` is as received;
+  check with `sha256sum -c SHA256SUMS`.
+* Each applies alone, from the repository root:
+  `git apply verification/zigzag-faults/H01.patch`.
+
+Nothing in CI or in the build reads them. A later change to the server may stop
+one applying; that is expected. The design, the brief, the labels and the
+results are in zigzag-testing, `docs/experiments/E3-burble-triage.adoc`.

@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/media/e2ee.ex b/server/lib/burble/media/e2ee.ex
+index 61c26b7..67ca525 100644
+--- a/server/lib/burble/media/e2ee.ex
++++ b/server/lib/burble/media/e2ee.ex
+@@ -715,7 +715,7 @@ defp maybe_rotate(room, opts) do
+     force = Keyword.get(opts, :force, false)
+     reason = Keyword.get(opts, :reason, :unspecified)
+ 
+-    if force or map_size(room.sealed) > 0 do
++    if force and map_size(room.sealed) > 0 do
+       rotate(room, reason)
+     else
+       room

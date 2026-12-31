@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/security/key_rotation.ex b/server/lib/burble/security/key_rotation.ex
+index 7925123..d83b369 100644
+--- a/server/lib/burble/security/key_rotation.ex
++++ b/server/lib/burble/security/key_rotation.ex
+@@ -359,7 +359,7 @@ defp new_room_rotation_state(room_id) do
+   @spec rotate_all_rooms(map()) :: {map(), non_neg_integer(), non_neg_integer()}
+   defp rotate_all_rooms(rooms) do
+     Enum.reduce(rooms, {%{}, 0, 0}, fn {room_id, room_state}, {acc_rooms, rotations, errors} ->
+-      if room_state.active do
++      if not room_state.active do
+         {_result, updated_room, delta} = perform_rotation(room_id, room_state)
+ 
+         {

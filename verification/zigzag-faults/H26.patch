@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/moderation/moderation.ex b/server/lib/burble/moderation/moderation.ex
+index c3c561f..05ca952 100644
+--- a/server/lib/burble/moderation/moderation.ex
++++ b/server/lib/burble/moderation/moderation.ex
+@@ -237,7 +237,7 @@ def enforce_bans do
+   @spec unban(user_id(), user_id(), server_id(), MapSet.t()) :: :ok | {:error, term()}
+   def unban(actor_id, target_id, server_id, actor_perms) do
+     with :ok <- check_permission(actor_perms, :ban),
+-         :ok <- Bans.remove(server_id, target_id) do
++         :ok <- Bans.remove(target_id, server_id) do
+       Audit.log(:mod_unban, actor_id, %{target_id: target_id, server_id: server_id})
+       Logger.info("[Moderation] #{actor_id} lifted the ban of #{target_id} from #{server_id}")
+       :ok

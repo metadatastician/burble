@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/rooms/room_manager.ex b/server/lib/burble/rooms/room_manager.ex
+index 72296e1..1b1d4fb 100644
+--- a/server/lib/burble/rooms/room_manager.ex
++++ b/server/lib/burble/rooms/room_manager.ex
+@@ -67,7 +67,7 @@ def create_adhoc_room(creator_id, creator_name) do
+     room_id = Burble.RoomNamer.generate_room_name()
+ 
+     case start_room(room_id,
+-           server_id: "default",
++           server_id: creator_id,
+            name: "#{creator_name}'s Room",
+            creator_id: creator_id
+          ) do

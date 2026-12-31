@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/moderation/bans.ex b/server/lib/burble/moderation/bans.ex
+index 278852c..b86e0de 100644
+--- a/server/lib/burble/moderation/bans.ex
++++ b/server/lib/burble/moderation/bans.ex
+@@ -153,7 +153,7 @@ defp in_force?(:lifted), do: false
+   defp in_force?(%{expires_at: nil}), do: true
+ 
+   defp in_force?(%{expires_at: expires_at}),
+-    do: DateTime.compare(DateTime.utc_now(), expires_at) == :lt
++    do: DateTime.compare(DateTime.utc_now(), expires_at) == :gt
+ 
+   # The store is another process and may be down, or busy past the call timeout.
+   defp with_store(fun) do
