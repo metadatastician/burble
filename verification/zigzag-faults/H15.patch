@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/media/engine.ex b/server/lib/burble/media/engine.ex
+index c2dee97..2c2d53d 100644
+--- a/server/lib/burble/media/engine.ex
++++ b/server/lib/burble/media/engine.ex
+@@ -347,7 +347,7 @@ def handle_call({:remove_peer, room_id, peer_id}, _from, state) do
+           _ -> :ok
+         end
+ 
+-        updated_session = %{session | peers: Map.delete(session.peers, peer_id)}
++        updated_session = %{session | peers: Map.delete(session.peers, room_id)}
+         new_sessions = Map.put(state.sessions, room_id, updated_session)
+         Logger.info("[Media] Peer removed: #{peer_id} ← #{room_id}")
+         {:reply, :ok, %{state | sessions: new_sessions}}

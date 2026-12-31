@@ -17,6 +17,8 @@ Where the real verification artifacts actually live:
   link:../TEST-NEEDS.md[TEST-NEEDS.md], gate re-arm tracked in issue #100).
 * *Web client tests* — `client/web/tests/` (Deno).
 * *Zig FFI tests* — `ffi/zig/test/` (CI-gated).
+* *Deliberate faults for an experiment* — link:zigzag-faults/README.adoc[zigzag-faults/]
+  (patches that are data, not evidence that anything holds).
 * *Benchmarks* — planned under issue #52 (honest methodology; nothing
   committed yet).
 

@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/rooms/instant_connect.ex b/server/lib/burble/rooms/instant_connect.ex
+index 462e77f..f453644 100644
+--- a/server/lib/burble/rooms/instant_connect.ex
++++ b/server/lib/burble/rooms/instant_connect.ex
+@@ -299,7 +299,7 @@ def handle_info(:cleanup_expired, state) do
+ 
+     cleaned =
+       state.tokens
+-      |> Enum.reject(fn {_code, token} ->
++      |> Enum.filter(fn {_code, token} ->
+         DateTime.compare(now, token.expires_at) == :gt
+       end)
+       |> Map.new()

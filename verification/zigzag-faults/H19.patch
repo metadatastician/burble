@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/media/channel_routing.ex b/server/lib/burble/media/channel_routing.ex
+index a1a4737..44411f3 100644
+--- a/server/lib/burble/media/channel_routing.ex
++++ b/server/lib/burble/media/channel_routing.ex
+@@ -423,7 +423,7 @@ defp compute_recipients(:broadcast_group, sender_id, _all_participants, room) do
+       group_id ->
+         case Map.get(room.groups, group_id) do
+           nil -> []
+-          group -> MapSet.to_list(group.members) -- [sender_id]
++          group -> MapSet.to_list(group.members)
+         end
+     end
+   end

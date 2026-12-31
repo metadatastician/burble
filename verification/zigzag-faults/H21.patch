@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/media/screen_share.ex b/server/lib/burble/media/screen_share.ex
+index 7a4989a..7308a49 100644
+--- a/server/lib/burble/media/screen_share.ex
++++ b/server/lib/burble/media/screen_share.ex
+@@ -242,7 +242,7 @@ def handle_call({:stop_share, room_id, peer_id, opts}, _from, state) do
+       nil ->
+         {:reply, {:error, :no_share}, state}
+ 
+-      %{sharer_peer_id: sharer} when sharer == peer_id or is_moderator ->
++      %{sharer_peer_id: sharer} when sharer == peer_id and is_moderator ->
+         # Authorised stop (own share or moderator).
+         new_state = %{state | shares: Map.delete(state.shares, room_id)}
+ 

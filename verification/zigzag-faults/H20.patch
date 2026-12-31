@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/media/channel_routing.ex b/server/lib/burble/media/channel_routing.ex
+index a1a4737..74ce6be 100644
+--- a/server/lib/burble/media/channel_routing.ex
++++ b/server/lib/burble/media/channel_routing.ex
+@@ -371,7 +371,7 @@ def handle_call({:revoke_priority, room_id, user_id}, _from, state) do
+         {:reply, {:error, :room_not_found}, state}
+ 
+       room ->
+-        updated = %{room | priority_users: MapSet.delete(room.priority_users, user_id)}
++        updated = %{room | priority_users: MapSet.put(room.priority_users, user_id)}
+         new_state = put_in(state, [:rooms, room_id], updated)
+         {:reply, :ok, new_state}
+     end

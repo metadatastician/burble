@@ -1,0 +1,15 @@
+diff --git a/server/lib/burble_web/channels/room_channel.ex b/server/lib/burble_web/channels/room_channel.ex
+index 2ba4941..92e8558 100644
+--- a/server/lib/burble_web/channels/room_channel.ex
++++ b/server/lib/burble_web/channels/room_channel.ex
+@@ -390,8 +390,8 @@ def handle_in("whisper", %{"to" => target_id}, socket) do
+ 
+     if Permissions.has_permission?(role_perms, :whisper) do
+       broadcast!(socket, "whisper", %{
+-        from: socket.assigns.user_id,
+-        to: target_id
++        from: target_id,
++        to: socket.assigns.user_id
+       })
+ 
+       {:noreply, socket}

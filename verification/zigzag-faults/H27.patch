@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/moderation/moderation.ex b/server/lib/burble/moderation/moderation.ex
+index c3c561f..c9c6544 100644
+--- a/server/lib/burble/moderation/moderation.ex
++++ b/server/lib/burble/moderation/moderation.ex
+@@ -349,7 +349,7 @@ def move(actor_id, target_id, from_room_id, to_room_id, actor_perms) do
+     with :ok <- check_permission(actor_perms, :move_others),
+          :ok <- verify_user_in_room(target_id, from_room_id),
+          {:ok, _} <- RoomManager.join(to_room_id, target_id, %{display_name: target_id}) do
+-      Room.leave(from_room_id, target_id)
++      Room.leave(to_room_id, target_id)
+       MediaEngine.remove_peer(from_room_id, target_id)
+ 
+       # Notify both rooms.

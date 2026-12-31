@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble_web/channels/room_channel.ex b/server/lib/burble_web/channels/room_channel.ex
+index 2ba4941..67c52f9 100644
+--- a/server/lib/burble_web/channels/room_channel.ex
++++ b/server/lib/burble_web/channels/room_channel.ex
+@@ -320,7 +320,7 @@ def handle_in("text:send", %{"body" => body}, socket)
+ 
+       Burble.Chat.MessageStore.store_message(room_id, msg)
+ 
+-      broadcast!(socket, "text:new", %{
++      broadcast_from!(socket, "text:new", %{
+         id: id,
+         from: user_id,
+         body: body,

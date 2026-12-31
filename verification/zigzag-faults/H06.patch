@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/rooms/room.ex b/server/lib/burble/rooms/room.ex
+index 5569dad..a777c77 100644
+--- a/server/lib/burble/rooms/room.ex
++++ b/server/lib/burble/rooms/room.ex
+@@ -171,7 +171,7 @@ def init(opts) do
+   def handle_call({:join, user_id, user_info}, _from, room) do
+     cond do
+       # Every way in comes through here: the channel, invites and moves.
+-      Burble.Moderation.Bans.banned?(room.server_id, user_id) ->
++      Burble.Moderation.Bans.banned?(room.id, user_id) ->
+         {:reply, {:error, :banned}, room}
+ 
+       Map.has_key?(room.participants, user_id) ->

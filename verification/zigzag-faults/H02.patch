@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble_web/channels/room_channel.ex b/server/lib/burble_web/channels/room_channel.ex
+index 2ba4941..fbca24f 100644
+--- a/server/lib/burble_web/channels/room_channel.ex
++++ b/server/lib/burble_web/channels/room_channel.ex
+@@ -173,7 +173,7 @@ def handle_info({:participant_left, user_id}, socket) do
+   def handle_info({:moderation, :kicked, %{target_id: target} = event}, socket)
+       when target == socket.assigns.user_id do
+     push(socket, "kicked", %{reason: event.reason})
+-    {:stop, {:shutdown, :kicked}, socket}
++    {:noreply, socket}
+   end
+ 
+   @impl true

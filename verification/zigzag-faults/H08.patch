@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/rooms/participant.ex b/server/lib/burble/rooms/participant.ex
+index 8936868..9c5d7a0 100644
+--- a/server/lib/burble/rooms/participant.ex
++++ b/server/lib/burble/rooms/participant.ex
+@@ -52,7 +52,7 @@ def new(user_id, user_info) do
+   @doc "Update voice state."
+   def set_voice_state(%__MODULE__{} = p, state)
+       when state in [:connected, :muted, :deafened, :priority] do
+-    %{p | voice_state: state, is_speaking: state == :connected or state == :priority}
++    %{p | voice_state: state, is_speaking: state != :deafened}
+   end
+ 
+   @doc "Mark as speaking or not."

@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/chat/message_store.ex b/server/lib/burble/chat/message_store.ex
+index 76f69e6..1707c94 100644
+--- a/server/lib/burble/chat/message_store.ex
++++ b/server/lib/burble/chat/message_store.ex
+@@ -101,7 +101,7 @@ def handle_call({:store, room_id, msg}, _from, state) do
+ 
+     # Prepend new message (newest-first order) and enforce cap.
+     updated =
+-      [msg | messages]
++      (messages ++ [msg])
+       |> Enum.take(@max_messages_per_room)
+ 
+     :ets.insert(@table, {room_id, updated})

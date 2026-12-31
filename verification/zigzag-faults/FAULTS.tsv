@@ -1,0 +1,30 @@
+H01	server/lib/burble_web/channels/room_channel.ex	join/3 ("room:")	Calls Media.Engine.add_peer with the room id and user id in the wrong order, so the user is not added to the room's media session.
+H02	server/lib/burble_web/channels/room_channel.ex	handle_info/2 (:kicked)	Tells the kicked user's client but does not close the channel.
+H03	server/lib/burble_web/channels/room_channel.ex	handle_in/3 ("text:send")	Broadcasts a new message to everyone except the sender instead of to the whole room.
+H04	server/lib/burble_web/channels/room_channel.ex	handle_in/3 ("whisper")	Swaps the sender and the target in the whisper event.
+H05	server/lib/burble_web/channels/room_channel.ex	terminate/2	Leaves out the call that removes the user from the room process when the channel closes.
+H06	server/lib/burble/rooms/room.ex	handle_call/3 (:join)	Looks up the ban under the room id instead of the server id, so banned users get in.
+H07	server/lib/burble/rooms/room.ex	handle_call/3 (:set_voice_state)	Broadcasts the new voice state but keeps the old room state, so the change is not stored.
+H08	server/lib/burble/rooms/participant.ex	set_voice_state/2	Marks a muted participant as speaking, because only deafened is excluded.
+H09	server/lib/burble/rooms/room_manager.ex	create_adhoc_room/2	Puts the ad-hoc room on a server named after its creator instead of the default server.
+H10	server/lib/burble/rooms/room_manager.ex	join_room/3	Passes the name under the wrong key, so people who join by invite are shown as Guest.
+H11	server/lib/burble/rooms/instant_connect.ex	handle_call/3 (:redeem)	Lets an invite be redeemed one time more than its limit.
+H12	server/lib/burble/rooms/instant_connect.ex	connect_user/3	Does not remember the room made for the invite, so each later user of a group invite gets a new room.
+H13	server/lib/burble/rooms/instant_connect.ex	handle_info/2 (:cleanup_expired)	The periodic clean-up keeps the expired invites and deletes the valid ones.
+H14	server/lib/burble/media/engine.ex	handle_call/3 (:create_session)	Reads the privacy option under the wrong key, so the requested mode is ignored and the default is used.
+H15	server/lib/burble/media/engine.ex	handle_call/3 (:remove_peer)	Deletes the room id instead of the peer id from the peers, so the peer stays in the session.
+H16	server/lib/burble/media/engine.ex	handle_call/3 (:set_audio)	Merges in the wrong order, so the old values win and a mute has no effect.
+H17	server/lib/burble/media/e2ee.ex	handle_call/3 (:remove_peer)	Drops the room's key state while one peer is still in it.
+H18	server/lib/burble/media/e2ee.ex	maybe_rotate/2	Requires both conditions instead of either, so a join after key distribution, or a leave before it, does not start a new epoch.
+H19	server/lib/burble/media/channel_routing.ex	compute_recipients/4 (:broadcast_group)	Does not take the sender out of the recipients in group mode.
+H20	server/lib/burble/media/channel_routing.ex	handle_call/3 (:revoke_priority)	Adds the user to the priority speakers instead of removing them.
+H21	server/lib/burble/media/screen_share.ex	handle_call/3 (:stop_share)	Requires the person stopping the share to be both the sharer and a moderator.
+H22	server/lib/burble/media/screen_share.ex	handle_cast/2 (:peer_disconnected)	Deletes the share under the peer id instead of the room id, so the slot stays taken after the sharer leaves.
+H23	server/lib/burble/security/key_rotation.ex	rotate_all_rooms/1	The periodic sweep skips active rooms and rotates only inactive ones.
+H24	server/lib/burble/chat/message_store.ex	handle_call/3 (:store)	Appends the new message at the end instead of the front, so history comes back oldest first and the wrong end is cut off.
+H25	server/lib/burble/permissions/permissions.ex	role_template/1 (:guest)	Leaves the text permission out of the guest role.
+H26	server/lib/burble/moderation/moderation.ex	unban/4	Passes the server id and user id to Bans.remove in the wrong order, so the ban is not lifted.
+H27	server/lib/burble/moderation/moderation.ex	move/5	Takes the user out of the destination room instead of the source room.
+H28	server/lib/burble/moderation/moderation.ex	mute/5	Passes the user id and room id to the unmute timer in the wrong order, so a timed mute never ends.
+H29	server/lib/burble/moderation/moderation.ex	ban/6	Removes the banned user from the rooms of every other server instead of those of the server they are banned from.
+H30	server/lib/burble/moderation/bans.ex	in_force?/1	Compares the expiry the wrong way round, so a timed ban does not hold until after it has run out.

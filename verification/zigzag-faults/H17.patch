@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/media/e2ee.ex b/server/lib/burble/media/e2ee.ex
+index 61c26b7..ee0ada4 100644
+--- a/server/lib/burble/media/e2ee.ex
++++ b/server/lib/burble/media/e2ee.ex
+@@ -578,7 +578,7 @@ def handle_call({:remove_peer, room_id, peer_id}, _from, state) do
+         peers = Map.delete(room.peers, peer_id)
+         room = %{room | peers: peers} |> maybe_rotate(reason: :peer_left, force: true)
+ 
+-        if map_size(peers) == 0 do
++        if map_size(peers) <= 1 do
+           # Last peer out. Drop the room record rather than leaving an empty
+           # shell behind: without this the map grows once per room ever joined,
+           # for the lifetime of the node. A client that re-joins re-registers

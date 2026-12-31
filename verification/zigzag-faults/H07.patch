@@ -1,0 +1,13 @@
+diff --git a/server/lib/burble/rooms/room.ex b/server/lib/burble/rooms/room.ex
+index 5569dad..50426a4 100644
+--- a/server/lib/burble/rooms/room.ex
++++ b/server/lib/burble/rooms/room.ex
+@@ -236,7 +236,7 @@ def handle_call({:set_voice_state, user_id, state}, _from, room) do
+         new_room = %{room | participants: new_participants}
+ 
+         broadcast(new_room, {:voice_state_changed, user_id, state})
+-        {:reply, :ok, new_room}
++        {:reply, :ok, room}
+     end
+   end
+ 
